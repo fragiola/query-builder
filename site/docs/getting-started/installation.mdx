@@ -238,18 +238,9 @@ core; in an app, the same names come from `@fragiola/query-builder-react`,
 
 ## What each entry costs
 
-Each entry has a size budget (minified and gzipped) that the build gates, and an entry costs
-nothing until it is imported:
-
-| entry | budget |
-| --- | --- |
-| core root (`@fragiola/query-builder`) | 7 KB |
-| React root (`@fragiola/query-builder-react`) | 4 KB |
-| Vue root (`@fragiola/query-builder-vue`) | 5 KB |
-| Angular root (`@fragiola/query-builder-angular`) | 7 KB |
-| `/drag-and-drop` | 2.5 KB, plus 1 KB for the React, the Vue or the Angular part |
-| `/format/sql` | 2 KB |
-| `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | 1.5 KB each |
-| `/parse/sql` | 4 KB |
-| `/parse/jsonlogic`, `/parse/mongodb` | 1.5 KB each |
-| `/command-descriptions` | 1 KB |
+An entry costs nothing until it is imported: the root holds the model, the commands and the
+engine, and each format, parser and feature is its own subpath (`/drag-and-drop`, `/format/sql`,
+`/format/mongodb`, `/format/jsonlogic`, `/format/cel`, `/parse/sql`, `/parse/jsonlogic`,
+`/parse/mongodb`, `/command-descriptions`), which an app that does not import it never ships. The
+core has no runtime dependency, and every package is ESM with `"sideEffects": false`, so a bundler
+drops what the app does not use.

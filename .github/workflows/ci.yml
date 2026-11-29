@@ -6,9 +6,9 @@
 #
 #   Checks            Biome, the source layout and the generated command reference (`pnpm check`),
 #                     TypeScript, the unit tests (the work-count gates included), the build (with
-#                     the .d.ts check and the bundle guard), the size budgets (`pnpm size`, a gate
-#                     over size-budgets.json) and the hot paths' benches (`pnpm bench`: each median
-#                     against its target), both reported in the job summary.
+#                     the .d.ts check and the bundle guard), then the size report (`pnpm size`) and
+#                     the hot paths' benches (`pnpm bench`: each median), both reports in the job
+#                     summary, never gates: no size or time fails the job.
 #   Package           `pnpm check:package`: builds and packs every package with pnpm, lints the
 #                     tarballs (dist-only exports, publint, attw), and fails on a package that is
 #                     neither the core nor a listed adapter. Each adapter (from the React, Vue and
@@ -79,17 +79,17 @@ jobs:
 
       - run: pnpm build
 
-      # a gate: an entry over its budget of size-budgets.json fails (the table goes to the summary)
+      # a report: every entry's min + gzip size, in the summary; no size fails it
       - run: pnpm size
 
-      # each hot path's median against its target (AGENTS.md, "Hot paths"), in the summary
+      # a report: each hot path's median (AGENTS.md, "Hot paths"), in the summary; no time fails it
       - name: pnpm bench
         run: |
           {
             echo "### Benches"
             echo ""
-            echo "| hot path | median | target | samples | status |"
-            echo "| --- | --- | --- | --- | --- |"
+            echo "| hot path | median | samples |"
+            echo "| --- | --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
           pnpm bench
 

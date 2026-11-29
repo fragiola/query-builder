@@ -5,8 +5,8 @@ It lets users compose nested rule groups (field, operator, value, combinators) t
 lightweight core (`@fragiola/query-builder`) with thin React, Vue and Angular adapters, and exports the
 query to common formats.
 
-- **Light and fast first**: the core has zero runtime dependencies and a size budget per entry
-  (`size-budgets.json`, checked in CI); formatters, parsers and drag and drop are opt-in subpaths.
+- **Light and fast**: the core has zero runtime dependencies and is tree-shakeable; formatters,
+  parsers and drag and drop are opt-in subpaths, so an app pays only for what it imports.
 - **One model API**: the query is a JSON document behind a typed model; every change is a command
   through a bus (`run`, `can`, `check`, `get`, `is`), with JSON Schemas for AI tools and remote sync.
 - **Headless**: no CSS, no controls, no text. The app renders its own inputs over the state the

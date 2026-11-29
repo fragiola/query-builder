@@ -1,0 +1,308 @@
+# Fragiola Query Builder
+
+A **headless**, accessible query builder: nested groups of rules (field, operator, value) joined by
+combinators, edited with the pointer and the keyboard, validated as data, and exported to SQL,
+MongoDB, JsonLogic or CEL (and parsed back from SQL, JsonLogic and MongoDB). It ships behaviour,
+accessibility and the state every control needs. It ships **no CSS, no icons, no inputs, selects or
+buttons, and no text**. Styling and controls belong 100% to the consuming developer; the package
+never assumes Tailwind, shadcn or anything else.
+
+Its architecture is Fragiola's (`../guidelines`), with **Dockable (`../dockable`) as the reference
+implementation** (the command catalogue), Tree (`../tree`) as the closest domain (a nested
+structure, paths, a feature registry, the keyboard and Pointer Events drag and drop), Grid Layout
+(`../grid-layout`) for this file and the size and bench setup, and Calendar (`../calendar`) for the
+toolchain, the scripts and the CI. A framework-free core holds everything that is not rendering;
+each framework has a thin adapter.
+
+| package | name | contains | depends on |
+|---|---|---|---|
+| `packages/core` | `@fragiola/query-builder` | the query document (v1) and its JSON Schema, the model and its command bus (commands with JSON Schemas, `get`/`is` keys, middleware, events), the fields and operators configuration with datatype inference, validation as data, the engine (structure keyboard, focus, announcements as data, part attributes), the feature registry and `dragAndDrop()` on `/drag-and-drop`, and the formatters and parsers on their own subpaths | DOM only, zero runtime deps |
+| `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
+| `site` | `site`, private | the repository's script tests today; the site export (fragiola.com/query-builder, contract v1.8) and the docs from the React Epic | |
+
+Today `packages/core` and `site` (its script tests and the generated command reference) exist.
+
+## Non-negotiable rules
+
+1. **References are references only.** `../references/react-querybuilder` is studied to understand
+   features, behaviour and edge cases. **Nothing is copied from it**: no code, files, types, tests,
+   CSS, docs text, API taken as is, nor "adapted" or translated snippets
+   ([Provenance](#provenance)). `packages/core/tests/guard.test.ts` fails on a header that claims a
+   port.
+2. **Light and fast are the main requirements**, weighed above feature count and convenience
+   ([Budgets](#budgets) and [Hot paths](#hot-paths)). Zero runtime dependencies in the core; ESM
+   only, `"sideEffects": false`; opt-in code on subpaths so an unused feature costs zero bytes. A
+   feature that cannot meet a budget is redesigned, made opt-in or moved to later, **never shipped
+   over budget**, and a budget is **never raised** without a decision recorded here.
+3. **Core + adapters.** All logic that is not rendering lives in `packages/core`, which never
+   imports a framework and never touches global `document`, `window`, `requestAnimationFrame`,
+   `ResizeObserver`, `crypto` or the timers: DOM access goes through the root element's
+   `ownerDocument`/`defaultView`, ids come from an injectable `createId`. The model loads in plain
+   Node (and formats on a server). `packages/core/tests/guard.test.ts` enforces it.
+4. **One model API.** State is plain, frozen, JSON-shaped data; every change is a command
+   (`<entity>.<verb>`) through the bus, which never throws on bad input and returns a typed
+   `CommandResult`; every question is a key on `run`, `can`, `check`, `get`, `is`
+   (`../guidelines/architecture/model-api.md`).
+5. **Headless.** No CSS, class names, text or accessible names of the library's own; no element
+   for state an app can show itself (inputs, selects, buttons): controls are part hooks on the
+   app's elements (D10). State is `data-*` (present or absent) and ARIA only (D9).
+6. **App policy stays in the app**: no undo/redo, persistence, translations, labels or
+   announcement text in the packages; the examples show them as copyable code.
+7. **Every rule a reviewer would otherwise remember is a test**: the guard test, schema/type
+   equality, the layout check, the CI workflow guard, the size gate, the bundle guard, the
+   work-count tests.
+
+## Decisions (D1–D12)
+
+The decisions of Epic #5. A change that breaks one is a decision for the maintainer.
+
+- **D1 Document.** `{ version: 1, query: Group }`. `Group = { type: "group", id, combinator, not?,
+  disabled?, muted?, rules: (Rule | Group)[] }`; `Rule = { type: "rule", id, field, operator,
+  value, valueSource?: "value" | "field", disabled?, muted? }`. `combinator` is one of the
+  configured combinators (default `and`, `or`). Multi-value operators (`between`, `notBetween`,
+  `in`, `notIn`) hold an **array** value, never a joined string. Ids are explicit, generated at load
+  when missing (injectable `createId`). The JSON Schema, `validateQuery(json)` (the issues, each with
+  its JSON path), `QueryBuilderValidationError` (thrown by the model on an invalid document) and
+  `get("query-json")` (a stable round trip).
+- **D2 Config is model options, not document.**
+  `createQueryBuilderModel<Types>(json, { fields, operators?, combinators?, maxLevels?, validator?,
+  createId? })`. A field: `name`, `datatype` (`text`, `number`, `boolean`, `date`, `select`),
+  optional `operators`, `values` (options, option groups allowed), `valueSources`,
+  `comparableFields`, `defaultValue`, `validator`. Operators and default values are **inferred
+  from `datatype`** when omitted. Labels are data the app renders (no text in the package). Config
+  functions never enter the document.
+- **D3 Commands** (`<entity>.<verb>`, a `defineCommand` catalogue with JSON Schemas,
+  `model.get("commands")`, the generated `site/docs/api/commands.mdx` checked by `pnpm check`):
+  `rule.add`, `group.add`, `rule.set-field` (resets the operator and the value to the field's
+  defaults), `rule.set-operator`, `rule.set-value`, `rule.set-value-source`, `group.set-combinator`,
+  `group.set-not`, `node.remove`, `node.move { nodeId, to: { groupId, index } }`, `node.clone`,
+  `node.group` (wraps a node in a new group), `group.ungroup`, `node.shift { nodeId, direction }`,
+  `node.set-disabled` (cascades: a disabled group refuses edits under it), `node.set-muted`
+  (excluded from the formatters), `batch`. Refusals (`refused`) for disabled nodes, `maxLevels` and
+  the root group's removal; payload ids `nodeId`, `ruleId`, `groupId`.
+- **D4 Validation is data, never a block.** `get("validation")` is a map by node id of
+  `{ valid, reasons }` (the field validators and the query validator), memoised per node identity:
+  an edit revalidates only the touched rule and its ancestors.
+- **D5 Fine-grained reads (H1, H5).** Untouched nodes keep their identity; the node index by id is
+  maintained incrementally (O(depth) per edit). Adapters subscribe **per node** to what the node
+  shows: a group to its own fields and its **children id list** (an array whose identity changes
+  only when the ids change), never to the group object, so editing a descendant re-renders no
+  ancestor.
+- **D6 Formatters and parsers are pure functions on subpath entries, not features.**
+  `formatSql(query, options)` from `@fragiola/query-builder/format/sql` (likewise `/format/mongodb`,
+  `/format/jsonlogic`, `/format/cel`, `/parse/sql`, `/parse/jsonlogic`, `/parse/mongodb`). They take
+  the JSON document (and the fields config for type-aware output) and need no model, so they run on
+  a server; muted nodes are skipped. Each adapter re-exports them on the same subpaths. Hand-written,
+  zero dependencies, no grammar generators.
+- **D7 SQL safety.** `formatSql` returns `{ sql, params }`, **parameterized by default** (a
+  placeholder per dialect: `?`, `$1`, `@p1`, or named); the inline mode is an explicit opt-in that
+  escapes values. Identifiers are quoted per dialect (`ansi`, `postgres`, `mysql`, `sqlite`,
+  `mssql`) and **only configured fields are emitted** (an unknown field or operator is skipped and
+  reported). `LIKE` patterns escape `%`, `_` and the escape character, with an `ESCAPE` clause.
+  Round trips are tested with `parseSql`.
+- **D8 Accessibility (no APG pattern for a query builder).** Each group is `role="group"` (named by
+  the app), its rules a `role="list"` of `listitem`s. Native and app controls keep their own Tab
+  order. **Structure navigation** is a roving focus over each node's handle (one tab stop for the
+  structure): Up/Down the previous/next node in document order, Home/End the first/last, Left the
+  parent group, Right a group's first child. Keyboard move: Space grabs, arrows move (Up/Down
+  across siblings, into and out of groups), Enter drops, Escape cancels; the drop runs `node.move`
+  through the bus. Focus after `node.remove` goes to the next sibling, else the previous, else the
+  parent; after `rule.add`/`group.add` to the new node's handle. The engine emits announcements as
+  data (`{ kind, nodeId, ... }`) for the app's live region; no text in the package.
+- **D9 Part attributes.** `data-query-builder-part` on every element (`root`, `group`, `rule`,
+  `rules`, `handle`, `combinator`, `field`, `operator`, `value`, `drop-indicator`, ...) and
+  `data-query-builder-path` (`/0/2`) on nodes; boolean state present or absent (`data-disabled`,
+  `data-muted`, `data-invalid`, `data-dragging`, `data-not`). They come from core helpers
+  (`get("…-attributes-by")`, a record from the model), so every adapter is identical.
+- **D10 Controls are part hooks on the app's elements** (`../guidelines/decisions.md#no-element-for-state`).
+  The core exposes, per rule, the state of its field, operator, value and value-source controls
+  (`get("rule-controls-by", { ruleId })`: the current value, the options for the current field,
+  the editor kind inferred from `datatype`, the arity — 1, 2 for `between`, n for `in` —, disabled,
+  invalid) plus the commands; adapters wrap them as part hooks returning `{ state, props }`.
+- **D11 Feature registry from the first feature** (`../guidelines/architecture/features.md`,
+  following `../tree`'s `FEATURE_KEYS` table): `dragAndDrop()` from `/drag-and-drop` is the first
+  feature. Pointer Events with pointer capture, rects measured once at drag start, pointer work on
+  the root's `defaultView` animation frames, drop targets asked with `model.can("node.move", ...)`
+  (a veto hides the indicator), a modifier for copy (`node.clone` + move) as an option.
+- **D12 www before npm.** The library registers on fragiola.com before any npm release (the
+  user's decision; precedent `@fragiola/calendar` Epic #22). Site contract: `../www/CONTRACT.md`
+  **v1.8** (`CONTRACT_VERSION` `"1.8"`), dev port **5198**. Not now: `release.yml`, npm publishing,
+  `npm trust`, `0.0.0` stubs.
+
+### Decisions taken during implementation
+
+Recorded as the Epics land: what was decided, why, and what was left aside.
+
+- **Utils follow the Fragiola core layout, not namespace objects** (Epic #5). A helper is one
+  function in the domain folder that uses it (Calendar's rule), not a member of a `<domain>`
+  object: an object's members are not tree-shaken and their names survive minification, which the
+  budgets cannot afford.
+- **Bench targets are asserted** (Epic #5). Each hot path's bench (`packages/core/tests/**/*.bench.ts`,
+  Vitest's `bench` fixture) reports its median to the job summary and fails over the Epic's target
+  (Calendar's pattern); the deterministic gate stays the work-count tests in `pnpm test`.
+- **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
+  its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
+  framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.
+
+## Budgets
+
+Min + gzip, `size-budgets.json`, the gate of `pnpm size` (an entry counts with every chunk it
+imports; a feature counts what the root does not already bring). An entry not built yet names what
+builds it (`pending`); a pending entry that is built, or a missing one without a reason, fails.
+
+| entry | budget |
+| --- | --- |
+| core root (`@fragiola/query-builder`) | ≤ 7 KB |
+| `/format/sql` (with parameters) | ≤ 2 KB |
+| `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | ≤ 1.5 KB each |
+| `/parse/sql` | ≤ 4 KB |
+| `/parse/jsonlogic`, `/parse/mongodb` | ≤ 1.5 KB each |
+| `/drag-and-drop` (core) | ≤ 2.5 KB |
+| react root | ≤ 4 KB |
+| vue root | ≤ 5 KB |
+| angular root | ≤ 7 KB |
+| `/drag-and-drop` per adapter | ≤ 1 KB |
+
+The reference (react-querybuilder v8.29.0) ships immer and Redux and every formatter in its root
+entry; these budgets are what an app pays here for the same jobs, each only when imported.
+
+## Hot paths
+
+Each has a bench (`pnpm bench`, its median against the target) and a deterministic work-count test
+(`pnpm test`, a gate).
+
+| hot path | target | work-count gate |
+| --- | --- | --- |
+| H1 update one rule's value in a 1,000-rule query | ≤ 0.1 ms in the model | visits O(depth) nodes; re-renders only that rule's parts (0 renders of ancestors and siblings) |
+| H2 model load | 1,000 rules ≤ 2 ms; 10,000 ≤ 20 ms | linear: nodes visited = nodes in the document |
+| H3 format 1,000 rules to SQL | ≤ 2 ms | one visit per node |
+| H4 parse a 1,000-rule SQL string | ≤ 10 ms | linear in tokens |
+| H5 add / remove a rule | — | 0 renders of sibling rules |
+| H6 drag frame on a 500-rule query | ≤ 1 ms per pointermove | 0 layout reads per frame after drag start (rects measured once at start), rAF-batched |
+
+## Commands
+
+| command | does |
+|---|---|
+| `pnpm install` | install dependencies (pnpm 12.22.0, `packageManager`) |
+| `pnpm check` | Biome lint + format + assist (non-mutating), then `check:layout` |
+| `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
+| `pnpm check:fix` | Biome check with auto-fix |
+| `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included) |
+| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock) and `site` (the repository's script tests) |
+| `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
+| `pnpm build` | `pnpm -r build` (tsdown), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
+| `pnpm size` | the size budgets of `size-budgets.json` (a gate) and every built file's size: after `pnpm build` |
+| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, and fails on a package neither the core nor in `ADAPTERS` (`scripts/check-package.ts`) |
+| `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
+| `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
+| `pnpm e2e` | the Playwright suites of the apps and examples (none until the React Epic) |
+
+## CI
+
+`.github/workflows/ci.yml` (its comment header describes every job) runs on pull requests and on a
+manual run; a push to `main` runs no tests (main is what its PR tested), only the **Trigger www
+build** job, which asks `fragiola/www` to rebuild fragiola.com (a `repository_dispatch` of type
+`project-updated`, with the `WWW_DISPATCH_TOKEN` secret: a fine-grained token with Contents: read &
+write on `fragiola/www`; without it the step is skipped, not failed). Every other job is
+`if: github.event_name != 'push'` (Changesets: pull requests only), or needs one that is. Jobs:
+**Checks** (`pnpm check`, `typecheck`, `test`, `build`, `size` — a gate —, `bench`, the size and
+bench tables in the job summary), **Package** (`pnpm check:package`), **Changesets**
+(`pnpm changeset status --since=origin/<base>`, skipped for `changeset-release/*`), **Changes**
+(`fetch-depth: 2`, `node scripts/e2e-suites.ts`, tested by `site/tests/e2e-suites.test.ts`): none for
+docs only (`site/docs/**`, `*.md`, `AGENTS.md`); `packages/react` or `examples/react`: the playground
+and examples react; `packages/vue` or `examples/vue`: examples vue; `packages/angular` or
+`examples/angular`: examples angular; any other path, and a manual run: every suite. It is an
+allow-list of what may skip; the diff uses `--no-renames`. **E2E (playground)** and **E2E (examples
+<framework>)** run in `mcr.microsoft.com/playwright:v<version>-noble` (`--user 1001`), its tag the
+version of `@playwright/test` the apps pin (1.65.1 planned until the React Epic pins it), with no
+browser install. **Site export** runs `pnpm site:export --base /query-builder --out
+"$RUNNER_TEMP/site-export"` once `site/export.ts` exists. `site/tests/ci-workflow.test.ts` checks the
+jobs, the Checks steps, the trigger and its skip, and that every other job skips a push. Pushing a
+change under `.github/workflows/` needs a token with the `workflow` scope, or a push over SSH.
+
+## Repository layout
+
+```
+packages/core/      @fragiola/query-builder   src/<domain>/ (document, config, commands, model, state, validation,
+                                              engine, parts, features) and one folder per subpath
+                                              (features/drag-and-drop, format/<format>, parse/<format>);
+                                              tests/ mirroring src/, tests/types/ (type fixtures), tests/guard.test.ts,
+                                              *.bench.ts beside the tests of their hot path
+site/               site                      tests/ (the script tests: layout, e2e selection, CI workflow, size gate,
+                                              bundle guard, package check); docs/api/commands.mdx (generated)
+scripts/                                      check-layout, check-dts, check-bundle, check-package, e2e-suites,
+                                              source-condition, built-files, size-report
+.changeset/                                   config.json and the pending changesets
+.github/workflows/ci.yml                      Checks, Package, Changesets, Changes, E2E, Site export, Trigger www build
+size-budgets.json                             the size budgets
+```
+
+## Provenance
+
+`../references/react-querybuilder` (**v8.29.0, MIT**, "Copyright (c) 2024 Jake Boone and other
+contributors") is a **read-only behaviour reference**: its features, behaviour, edge cases, tests
+and issues are studied; **no code is copied, ported, adapted or translated** from it — no files,
+types, tests, CSS, docs text, and no API taken as is (the user's rule, ground rule 1 of Epic #5,
+`../guidelines/architecture/core-and-adapters.md#upstream-references`). Every algorithm (the model,
+the inference, the formatters and the parsers) is written fresh from the behaviour understood and
+the guidelines; its tests and issues describe behaviour that our own tests reproduce.
+
+- **Taken as behaviour:** nested groups of rules with combinators, `not` groups, fields with
+  datatypes and the operators and default values that follow from them, value sources (a value or
+  another field), option groups, `maxLevels`, cloning, shifting, grouping and ungrouping,
+  disabling (locking) a subtree, muting a node out of the exports, validation results that never
+  block, and the escaping edge cases of its formatters (quotes, backslashes per dialect, `LIKE`
+  wildcards, `between` bounds with commas and in the wrong order) and parsers.
+- **Left behind on purpose:** immer and Redux (a plain immutable model and a command bus instead),
+  the styled UI and its many component packages (headless parts instead), every formatter in the
+  root entry and its 28 formats (four formatters and three parsers, each on its own subpath),
+  joined-string values for multi-value operators (arrays), text and translations, the
+  independent-combinators form, and its drag-and-drop dependency (`react-dnd`; Pointer Events
+  instead).
+
+Code reused from another Fragiola project carries the lighter header
+`// From Calendar (fragiola/calendar, <path>), same author and licence.` (or Dockable's, Tree's).
+
+## Conventions
+
+- Biome: 4-space indent, double quotes, LF, trailing newline, organized imports.
+- **Source layout** (`../guidelines/repository.md#source-layout`; `pnpm check:layout` enforces
+  it): every file and folder name is kebab-case (the kebab-case of its main export); the root of a
+  package's `src/` holds only its entries (`index.ts`, ...); the core has one folder per domain and
+  one per subpath, and its `tests/` mirror `src/`. An entry imports each module directly: no barrel
+  files.
+- A helper lives in the domain folder that uses it, and moves to a shared folder only when two
+  domains need it.
+- TypeScript strict with `noUncheckedIndexedAccess` and `verbatimModuleSyntax`. Do not relax it.
+- Pin dependencies to exact versions published at least 7 days ago (`npm view <pkg> time`).
+- Commits are gitmoji-conventional: `✨ feat(core): …`, `🐛 fix(core): …`, `✅ test(core): …`,
+  `🔧 chore: …`, `👷 ci: …`, `📝 docs: …`. Branches `<type>/epic-<n>-…`, worktrees under
+  `.worktrees/`.
+- Code, docs, commit messages, issues and pull requests in English.
+- Every exported member has a one-line `/** … */`; a file opens with a `//` header when its
+  purpose or a design choice is not obvious from its name.
+
+## Type safety
+
+- **No `any` in public types.** The guard test checks the core's exported declarations, and
+  `pnpm build` checks every package's emitted `.d.ts` (`scripts/check-dts.ts`).
+- **Result objects, not throws**, for anything a caller can get wrong: a command returns
+  `{ ok: true, value } | { ok: false, error }`; only loading an invalid document throws
+  (`QueryBuilderValidationError`).
+- **Schemas and types are tested together**: every command's payload and result schema, and the
+  document schema, is checked equal to its TypeScript type (`packages/core/tests/types/`).
+
+## Code quality
+
+Every change keeps the packages small, simple and fast. Before writing code:
+
+- **Reuse first.** Logic needed twice becomes one function.
+- **The core grows only for the query builder's own job.** Labels, announcement text,
+  persistence and controls are the app's.
+- **Simple over clever.** No flag that duplicates other state, no defensive branch that cannot
+  happen, no wrapper with a single caller unless its name says something the code does not.
+- **Hot paths allocate nothing they do not need**: an edit touches the path to its node, a drag
+  frame reads no layout.
+- **Size is a gate.** `pnpm size` fails over a budget; a PR says what an entry grew, and why.
+- **Tests share their setup**, never a copy.

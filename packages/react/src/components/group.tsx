@@ -7,7 +7,7 @@ import { type DivPrimitiveProps, useRenderElement } from "../utils/use-render";
 /** The props of `QueryBuilder.Group`. */
 export interface GroupProps<T extends QueryBuilderTypes = QueryBuilderTypes>
     extends DivPrimitiveProps<GroupState<T>> {
-    /** the group (default: the root group) */
+    /** the group (default: the enclosing node, else the root group: pass it inside a `Rules`) */
     nodeId?: string | undefined;
     /** its header (combinator, not, the app's buttons) and its `QueryBuilder.Rules` */
     children?: React.ReactNode;

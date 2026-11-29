@@ -13,7 +13,7 @@ export interface DropIndicatorState {
     readonly copy: boolean;
 }
 
-/** The props of `QueryBuilder.DropIndicator`. */
+/** The props of `DropIndicator` (from `@fragiola/query-builder-react/drag-and-drop`). */
 export interface DropIndicatorProps
     extends Omit<DivPrimitiveProps<DropIndicatorState>, "children"> {
     /** the node (default: the enclosing `QueryBuilder.Group` or `Rule`) */

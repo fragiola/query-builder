@@ -173,6 +173,14 @@ function OperatorSelect() {
     );
 }
 
+/** What an input's text is as a value: a number for a number field (an empty input stays text). */
+function typed(editor: string, text: string) {
+    const number = Number(text);
+    return editor === "number" && text.trim() !== "" && Number.isFinite(number)
+        ? number
+        : text;
+}
+
 /** The value control the field's datatype calls for (`state.editor`). */
 function ValueEditor() {
     const { state, props, set } = useRuleValue();
@@ -230,7 +238,9 @@ function ValueEditor() {
                                 aria-label="Value"
                                 type={state.editor}
                                 value={String(state.value ?? "")}
-                                onChange={(event) => set(event.target.value)}
+                                onChange={(event) =>
+                                    set(typed(state.editor, event.target.value))
+                                }
                             />
                         </Field.Body>
                     </Field.Row>

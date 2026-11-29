@@ -82,6 +82,14 @@ export function OperatorSelect() {
     );
 }
 
+/** What an input's text is as a value: a number for a number field (an empty input stays text). */
+function typed(editor: string, text: string) {
+    const number = Number(text);
+    return editor === "number" && text.trim() !== "" && Number.isFinite(number)
+        ? number
+        : text;
+}
+
 /** One input per value: a between's two bounds side by side. */
 export function ValueEditor() {
     const { state, props, set } = useRuleValue();
@@ -160,10 +168,16 @@ export function ValueEditor() {
                                         Array.isArray(state.value)
                                             ? state.value.map((each, at) =>
                                                   at === index
-                                                      ? event.target.value
+                                                      ? typed(
+                                                            state.editor,
+                                                            event.target.value,
+                                                        )
                                                       : each,
                                               )
-                                            : event.target.value,
+                                            : typed(
+                                                  state.editor,
+                                                  event.target.value,
+                                              ),
                                     )
                                 }
                             />

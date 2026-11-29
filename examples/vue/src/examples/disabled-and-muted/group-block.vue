@@ -8,6 +8,7 @@ import { Plus, X } from "@lucide/vue";
 import { computed } from "vue";
 import { Clickable } from "#/components/atoms/clickable";
 import { COMBINATOR_LABELS } from "../_kit/fields";
+import EmptyState from "./empty-state.vue";
 import Flags from "./flags.vue";
 import GroupBlock from "./group-block.vue";
 import LockToggle from "./lock-toggle.vue";
@@ -52,5 +53,8 @@ const ITEM = { class: styles.item };
             <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
             <RuleRow v-else :node-id="child.id" />
         </QueryBuilder.Rules>
+        <QueryBuilder.Empty :class="root ? styles.emptyState : styles.emptyNested">
+            <EmptyState :group-id="state.nodeId" :root="root" />
+        </QueryBuilder.Empty>
     </QueryBuilder.Group>
 </template>

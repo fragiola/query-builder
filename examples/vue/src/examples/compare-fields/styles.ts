@@ -24,3 +24,15 @@ export const value = "w-auto min-w-32 flex-1";
 /** The query as SQL. */
 export const sql =
     "overflow-x-auto whitespace-pre-wrap rounded-(--qb-rule-radius) border border-(--qb-line) bg-(--qb-rule-bg) p-2 font-mono text-xs text-palette-contrast";
+
+/** The empty state (`QueryBuilder.Empty`, while the root has no rules): a message, the add actions. */
+export const emptyState =
+    "flex flex-col items-start gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) p-4";
+
+/** A nested group's empty state: compact, on one line. */
+export const emptyNested =
+    "flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) px-3 py-1.5";
+
+export const emptyText = "m-0";
+
+export const emptyActions = "flex flex-wrap gap-2";

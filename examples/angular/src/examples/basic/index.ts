@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import { SIMPLE } from "../_kit/queries";
 import { AddRule } from "./add-rule";
+import { EmptyState } from "./empty-state";
 import { BASIC_FIELDS } from "./fields";
 import { RuleRow } from "./rule-row";
 import * as styles from "./styles";
@@ -17,7 +18,7 @@ import * as styles from "./styles";
 @Component({
     selector: "example-basic",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [QUERY_BUILDER, AddRule, RuleRow],
+    imports: [QUERY_BUILDER, AddRule, RuleRow, EmptyState],
     template: `
         <div [queryBuilderRoot]="model" [class]="styles.root">
             <div queryBuilderGroup aria-label="Query" [class]="styles.group">
@@ -32,6 +33,9 @@ import * as styles from "./styles";
                     <div *queryBuilderChild="let child" [queryBuilderItem]="child">
                         <rule-row [nodeId]="child.id" />
                     </div>
+                </div>
+                <div *queryBuilderEmpty [class]="styles.emptyState">
+                    <empty-state />
                 </div>
             </div>
         </div>

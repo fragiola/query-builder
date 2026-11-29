@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import { AddRule } from "./add-rule";
 import { ORDER_FIELDS, ORDER_QUERY } from "./data";
+import { EmptyState } from "./empty-state";
 import { RuleRow } from "./rule-row";
 import { SqlOutput } from "./sql-output";
 import * as styles from "./styles";
@@ -18,7 +19,7 @@ import * as styles from "./styles";
 @Component({
     selector: "example-compare-fields",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [QUERY_BUILDER, AddRule, RuleRow, SqlOutput],
+    imports: [QUERY_BUILDER, AddRule, RuleRow, SqlOutput, EmptyState],
     template: `
         <div [queryBuilderRoot]="model" [class]="styles.root">
             <div queryBuilderGroup aria-label="Query" [class]="styles.group">
@@ -33,6 +34,9 @@ import * as styles from "./styles";
                     <div *queryBuilderChild="let child" [queryBuilderItem]="child">
                         <rule-row [nodeId]="child.id" />
                     </div>
+                </div>
+                <div *queryBuilderEmpty [class]="styles.emptyState">
+                    <empty-state />
                 </div>
             </div>
             <sql-output [model]="model" />

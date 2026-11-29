@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import { AddRule } from "./add-rule";
 import { LIST_FIELDS, LIST_QUERY } from "./data";
+import { EmptyState } from "./empty-state";
 import { RuleRow } from "./rule-row";
 import * as styles from "./styles";
 import { ValuesView } from "./values-view";
@@ -18,7 +19,7 @@ import { ValuesView } from "./values-view";
 @Component({
     selector: "example-multi-value",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [QUERY_BUILDER, AddRule, RuleRow, ValuesView],
+    imports: [QUERY_BUILDER, AddRule, RuleRow, ValuesView, EmptyState],
     template: `
         <div [queryBuilderRoot]="model" [class]="styles.root">
             <div queryBuilderGroup aria-label="Query" [class]="styles.group">
@@ -33,6 +34,9 @@ import { ValuesView } from "./values-view";
                     <div *queryBuilderChild="let child" [queryBuilderItem]="child">
                         <rule-row [nodeId]="child.id" />
                     </div>
+                </div>
+                <div *queryBuilderEmpty [class]="styles.emptyState">
+                    <empty-state />
                 </div>
             </div>
             <values-view [model]="model" />

@@ -12,6 +12,7 @@ import {
 import { LucideFolderPlus, LucidePlus, LucideX } from "@lucide/angular";
 import { Button } from "#/components/atoms/clickable";
 import { COMBINATOR_LABELS } from "../_kit/fields";
+import { EmptyState } from "./empty-state";
 import { RuleRow } from "./rule-row";
 import * as styles from "./styles";
 
@@ -26,6 +27,7 @@ import * as styles from "./styles";
         LucidePlus,
         LucideX,
         RuleRow,
+        EmptyState,
     ],
     template: `
         <div [queryBuilderGroup]="nodeId()" [attr.aria-label]="root() ? 'Query' : 'Group at level ' + group.state().level"
@@ -59,6 +61,9 @@ import * as styles from "./styles";
                         <rule-row [nodeId]="child.id" />
                     }
                 </div>
+            </div>
+            <div *queryBuilderEmpty [class]="root() ? styles.emptyState : styles.emptyNested">
+                <empty-state />
             </div>
         </div>
     `,

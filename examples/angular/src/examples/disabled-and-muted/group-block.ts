@@ -12,6 +12,7 @@ import {
 import { LucidePlus, LucideX } from "@lucide/angular";
 import { Button } from "#/components/atoms/clickable";
 import { COMBINATOR_LABELS } from "../_kit/fields";
+import { EmptyState } from "./empty-state";
 import { Flags } from "./flags";
 import { LockToggle } from "./lock-toggle";
 import { MuteToggle } from "./mute-toggle";
@@ -32,6 +33,7 @@ import * as styles from "./styles";
         LockToggle,
         MuteToggle,
         RuleRow,
+        EmptyState,
     ],
     template: `
         @let state = group.state();
@@ -61,6 +63,9 @@ import * as styles from "./styles";
                         <rule-row [nodeId]="child.id" />
                     }
                 </div>
+            </div>
+            <div *queryBuilderEmpty [class]="root() ? styles.emptyState : styles.emptyNested">
+                <empty-state />
             </div>
         </div>
     `,

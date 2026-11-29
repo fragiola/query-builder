@@ -1,6 +1,6 @@
 // The CI workflow's rules (guidelines repository.md#ci), each one a test: the jobs, the push-only
 // www trigger and its skip without the secret, the Playwright image tied to the apps' pin, the size
-// gate and the benches. From Calendar (fragiola/calendar, site/tests/ci-workflow.test.ts), same
+// and bench reports (never gates). From Calendar (fragiola/calendar, site/tests/ci-workflow.test.ts), same
 // author and licence.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -231,7 +231,7 @@ describe("the CI workflow", () => {
         expect(skips(undefined)).toBe(false);
     });
 
-    it("gates the size budgets after the build and reports the benches in the summary", () => {
+    it("reports the sizes and the benches in the summary after the build, as reports, not gates", () => {
         const checks =
             /\n {2}checks:\n((?: {4}.*\n|\n)+)/.exec(
                 read(".github/workflows/ci.yml"),
@@ -250,6 +250,7 @@ describe("the CI workflow", () => {
         ]);
         expect(checks).toContain('>> "$GITHUB_STEP_SUMMARY"');
         expect(checks).not.toContain("continue-on-error");
+        expect(checks).not.toMatch(/budget|target|gate/i);
     });
 
     it("exports the site the way www builds it, and dispatches project-updated to www", () => {

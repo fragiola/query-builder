@@ -5,7 +5,9 @@ description: What every QueryBuilder part accepts and guarantees (its element, r
 
 Every part of `QueryBuilder.*`, and `DropIndicator` from `/drag-and-drop`, follows one contract,
 the same in every Fragiola library. Learn it once and every part composes the same way with your
-components, your styling and your tests.
+components, your styling and your tests. Each framework writes it in its own idiom: the table below
+is React's, and [Vue primitives](/docs/api/vue) maps every row to Vue's props, slots and
+attributes.
 
 ## What a part accepts
 
@@ -18,6 +20,8 @@ components, your styling and your tests.
 | event handlers | composed: the part's runs first, then yours |
 | any other DOM prop | passed to the element (`aria-label`, `id`, `data-*`, …) |
 
+<Framework name="react">
+
 ```tsx
 <QueryBuilder.Rule
     nodeId={child.id}
@@ -29,8 +33,32 @@ components, your styling and your tests.
 </QueryBuilder.Rule>
 ```
 
-A `render` function receives the props to spread (attributes, handlers and a callback `ref`) and
-the part's state, so the combinator's label can come from its state:
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<!-- no function form for class and style: the state is in data-* (and the #render slot's state) -->
+<QueryBuilder.Rule :node-id="child.id" class="rule" @dblclick="openDetails(child.id)">
+    <!-- … -->
+</QueryBuilder.Rule>
+```
+
+```css
+.rule[data-invalid] { border-color: crimson; }
+.rule[data-muted] { opacity: 0.5; }
+```
+
+In Vue, `class` and `style` are plain attributes merged with the part's, listeners (`@click`,
+`@keydown`) run after the part's own, and `as` replaces the element by a tag or a component.
+
+</Framework>
+
+A `render` function (the `#render` slot, in Vue) receives the props to spread (attributes,
+handlers and a callback `ref`) and the part's state, so the combinator's label can come from its
+state:
+
+<Framework name="react">
 
 ```tsx
 <QueryBuilder.Combinator
@@ -42,12 +70,32 @@ the part's state, so the combinator's label can come from its state:
 />
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<QueryBuilder.Combinator>
+    <template #render="{ props, state }">
+        <button v-bind="props" class="combinator">{{ COMBINATOR_LABELS[state.combinator] }}</button>
+    </template>
+</QueryBuilder.Combinator>
+<!-- or, the part's own button: its default slot receives the state -->
+<QueryBuilder.Combinator v-slot="{ combinator }" class="combinator">{{ COMBINATOR_LABELS[combinator] }}</QueryBuilder.Combinator>
+```
+
+The `#render` slot also gives `children`, the part's content, for `<component :is="children" />`
+inside your element.
+
+</Framework>
+
 A part renders no text, sets no `aria-label` and adds no class name: the words, the names and
 the styles are yours.
 
 ## Each part's state
 
-The state is what `className`, `style` and `render` receive:
+The state is what `className`, `style` and `render` receive (in Vue, what the `#render` slot and
+the default slot receive):
 
 | part | state |
 | --- | --- |
@@ -89,6 +137,8 @@ The control parts (`field`, `operator`, `value-source`, `value`, and `combinator
 `useGroupCombinator`) are the attributes in the hook's `props`, on the element you render. While
 a node is dragged, `data-dragging` is on each of its parts but its list and items.
 
+A template ref on a part (`ref="group"` in Vue) is the part's component; its element is `$el`.
+
 ## Boolean state is present or absent
 
 A boolean attribute is there (with an empty value) or not there at all, never `"false"`, so
@@ -122,6 +172,8 @@ select it instead; either way the look follows the state.
 A group or a rule you render without the primitive takes its attributes from `useGroup` or
 `useRule`, spread on your element:
 
+<Framework name="react">
+
 ```tsx
 import { useRule } from "@fragiola/query-builder-react";
 
@@ -134,6 +186,27 @@ function RuleCard({ nodeId, children }: { nodeId: string; children: React.ReactN
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-card.vue"
+<script setup lang="ts">
+import { useRule } from "@fragiola/query-builder-vue";
+
+const props = defineProps<{ nodeId: string }>();
+const { state, props: attributes } = useRule(() => props.nodeId);
+</script>
+
+<template>
+    <article v-bind="attributes" :aria-label="state.invalid ? 'Invalid rule' : 'Rule'">
+        <slot />
+    </article>
+</template>
+```
+
+</Framework>
 
 The primitive also gives the controls inside it their rule, so with your own element, pass the
 id to each control hook (`useRuleValue(nodeId)`). [Rule](/docs/api/rule), [Group](/docs/api/group)

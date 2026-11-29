@@ -11,10 +11,10 @@ the examples' app code (`_kit/persist.ts` and `_kit/undo.ts`): copy them and cha
 
 ## The model is the app's
 
-`QueryBuilder.Root` takes a `model` that your app creates once (with `useState`), and there is no
-controlled `query` prop. The model has no command that replaces its whole query, and building a
-new model for every change would remount every part, losing the focus and re-rendering the whole
-builder for a keystroke. So the model holds the query, and the app:
+`QueryBuilder.Root` takes a `model` that your app creates once (with `useState`, or in Vue's
+`<script setup>`), and there is no controlled `query` prop (no `v-model:query` in Vue). The model
+has no command that replaces its whole query, and building a new model for every change would
+remount every part, losing the focus and re-rendering the whole builder for a keystroke. So the model holds the query, and the app:
 
 - **reads** it with `model.get("query-json")` (or `model.get("query")`, the root group, whose
   identity changes only when a commit changes the query);
@@ -25,8 +25,8 @@ builder for a keystroke. So the model holds the query, and the app:
 ## Saving on every commit
 
 ```ts title="persist.ts"
-import type { QueryBuilderModel, QueryDocumentJson } from "@fragiola/query-builder-react";
-import { validateQuery } from "@fragiola/query-builder-react";
+import type { QueryBuilderModel, QueryDocumentJson } from "@fragiola/query-builder";
+import { validateQuery } from "@fragiola/query-builder";
 
 /** The saved document under `key`, or undefined: nothing saved, storage blocked, a bad document. */
 export function restoreQuery(key: string): QueryDocumentJson | undefined {
@@ -74,6 +74,8 @@ of your app, or edited by hand, falls back to the default instead of throwing a
 The saved document is the model's starting point. A reset, or a document loaded from elsewhere,
 is a new model in the same state:
 
+<Framework name="react">
+
 ```tsx title="saved-query.tsx"
 import {
     createQueryBuilderModel,
@@ -114,6 +116,51 @@ export function SavedQuery() {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="saved-query.vue"
+<script setup lang="ts">
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-vue";
+import { shallowRef, watch } from "vue";
+import { forgetQuery, persistQuery, restoreQuery } from "./persist";
+
+const KEY = "my-app:query";
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const EMPTY: QueryDocumentJson = {
+    version: 1,
+    query: { type: "group", combinator: "and", rules: [] },
+};
+
+const create = (json: QueryDocumentJson) => createQueryBuilderModel(json, { fields: FIELDS });
+
+// a shallow ref: a reset replaces the model, which is never made reactive
+const model = shallowRef(create(restoreQuery(KEY) ?? EMPTY));
+// every commit of this model is saved; a new model is saved from then on
+watch(model, (current, _, onCleanup) => onCleanup(persistQuery(KEY, current)), { immediate: true });
+
+function reset() {
+    forgetQuery(KEY);
+    model.value = create(EMPTY);
+}
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model">
+        <button type="button" @click="reset">Reset</button>
+        <!-- your QueryBuilder.Group and its rules -->
+    </QueryBuilder.Root>
+</template>
+```
+
+</Framework>
+
 A loaded document keeps its ids, so the nodes of the new model are the same nodes: an app that
 remembers a node by id (the focus, a selection of its own) finds it again.
 
@@ -135,7 +182,7 @@ import type {
     Group,
     QueryBuilderModel,
     QueryDocument,
-} from "@fragiola/query-builder-react";
+} from "@fragiola/query-builder";
 
 /** What an UndoHistory shows: the same object until something changes. */
 export interface UndoSnapshot {
@@ -231,8 +278,12 @@ export class UndoHistory {
 }
 ```
 
-The app renders the history's model, read with `useSyncExternalStore`; only the components that
-read the snapshot (the buttons, a list of steps) render again on a commit:
+The app renders the history's model, read with `useSyncExternalStore` (in Vue, a `shallowRef` of
+the snapshot that `history.subscribe` keeps current); only the components that read the snapshot
+(the buttons, a list of steps) render again on a commit. `undo.ts` imports the core's types; in an
+app, the same names come from the adapter:
+
+<Framework name="react">
 
 ```tsx title="undoable-query.tsx"
 import {
@@ -273,6 +324,46 @@ function HistoryButtons({ history }: { history: UndoHistory }) {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="undoable-query.vue"
+<script setup lang="ts">
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-vue";
+import { computed, onScopeDispose, shallowRef } from "vue";
+import { UndoHistory } from "./undo";
+
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const create = (document: QueryDocumentJson) => createQueryBuilderModel(document, { fields: FIELDS });
+
+const props = defineProps<{ initial: QueryDocumentJson }>();
+const history = new UndoHistory(create(props.initial), create);
+const snapshot = shallowRef(history.getSnapshot());
+onScopeDispose(history.subscribe(() => {
+    snapshot.value = history.getSnapshot();
+}));
+const model = computed(() => snapshot.value.model);
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model">
+        <div>
+            <button type="button" :disabled="!snapshot.canUndo" @click="history.undo()">Undo</button>
+            <button type="button" :disabled="!snapshot.canRedo" @click="history.redo()">Redo</button>
+        </div>
+        <!-- your QueryBuilder.Group and its rules -->
+    </QueryBuilder.Root>
+</template>
+```
+
+</Framework>
+
 The nodes of the model an undo creates keep their ids, so the app can put the focus back on the
 control that had it: the example below notes the focused control's node id and `aria-label`
 before the undo, and focuses the same one in the new model. It also takes Ctrl+Z, Ctrl+Shift+Z
@@ -284,5 +375,5 @@ edit around the model.
 ## Persistence and undo together
 
 Both listen to the model. Save from the history's model (`persistQuery(KEY, model)` in an effect
-on the model the snapshot gives), and an undo is saved like any other change: the new model is
+on the model the snapshot gives, a `watch` in Vue), and an undo is saved like any other change: the new model is
 saved on its first commit, or save it at once from the history's `subscribe`.

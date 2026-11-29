@@ -4,8 +4,8 @@ description: The signature, the options and the result of formatSql, formatMongo
 ---
 
 Each formatter and parser is a pure function on its own subpath of `@fragiola/query-builder`,
-re-exported on the same subpath of `@fragiola/query-builder-react`. They need no model, so they run
-on a server. How to use them is in [Formatting and parsing](/docs/guides/formatting-and-parsing)
+re-exported on the same subpath of `@fragiola/query-builder-react` and `@fragiola/query-builder-vue`.
+They need no model, so they run on a server. How to use them is in [Formatting and parsing](/docs/guides/formatting-and-parsing)
 and [SQL safety](/docs/guides/sql-safety).
 
 | subpath | exports |
@@ -57,7 +57,7 @@ A SQL `WHERE` clause, parameterized by default.
 
 | field | type | description |
 | --- | --- | --- |
-| `sql` | `string` | the clause, without `WHERE` (`1 = 1` when nothing is left) |
+| `sql` | `string` | the clause, without `WHERE` (the empty group's identity when nothing is left: `1 = 1` for `and`, `1 = 0` for `or`) |
 | `params` | `JsonValue[]` | the parameters in order: the first placeholder is `params[0]` (empty with `inline`) |
 | `skipped` | `Skipped[]` | the nodes left out |
 
@@ -88,7 +88,7 @@ A MongoDB query document for `find`: `$and` and `$or` groups, a negated group as
 
 | field | type | description |
 | --- | --- | --- |
-| `query` | `MongoQuery` | the filter (`{}` for an empty query): `{ readonly [key: string]: JsonValue }` |
+| `query` | `MongoQuery` | the filter (an empty group's identity: `{}` for `and`, `{ $nor: [{}] }` for `or`): `{ readonly [key: string]: JsonValue }` |
 | `skipped` | `Skipped[]` | the nodes left out |
 
 ## `formatJsonLogic`

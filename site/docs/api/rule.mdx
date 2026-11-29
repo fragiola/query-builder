@@ -9,6 +9,9 @@ control itself: each control is your own element wired by a part hook (`useRuleF
 `useRuleOperator`, `useRuleValue`, `useRuleValueSource`), which reads the rule from here
 ([controls](/docs/concepts/controls)).
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - Its `nodeId` is the one `QueryBuilder.Rules` gives you (`child.id`).
@@ -24,6 +27,8 @@ It renders `data-query-builder-part="rule"`, `data-node-id` and `data-query-buil
 ancestor), `data-invalid` (its validation failed) and, with `dragAndDrop()`, `data-dragging`.
 
 ## Usage
+
+<Framework name="react">
 
 ```tsx title="rule-row.tsx"
 import {
@@ -78,6 +83,45 @@ function ValueInput() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-row.vue"
+<script setup lang="ts">
+import { QueryBuilder, useQueryBuilder } from "@fragiola/query-builder-vue";
+import FieldSelect from "./field-select.vue";
+import ValueInput from "./value-input.vue";
+
+const props = defineProps<{ nodeId: string }>();
+const { model } = useQueryBuilder();
+</script>
+
+<template>
+    <!-- the state is in data-*: `.rule[data-invalid]` styles an invalid rule -->
+    <QueryBuilder.Rule :node-id="props.nodeId" class="rule">
+        <FieldSelect />
+        <ValueInput />
+        <button type="button" aria-label="Remove rule" @click="model.run('node.remove', { nodeId: props.nodeId })">×</button>
+    </QueryBuilder.Rule>
+</template>
+```
+
+```vue title="value-input.vue"
+<script setup lang="ts">
+import { useRuleValue } from "@fragiola/query-builder-vue";
+
+const { state, props, set } = useRuleValue();
+</script>
+
+<template>
+    <input v-bind="props" aria-label="Value" :value="String(state.value ?? '')"
+        @input="set(($event.target as HTMLInputElement).value)" />
+</template>
+```
+
+</Framework>
 
 ## Props
 

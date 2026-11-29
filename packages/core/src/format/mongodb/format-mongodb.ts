@@ -111,7 +111,9 @@ export function formatMongoDb(
             if (combinator !== "and" && combinator !== "or") return undefined;
             const joined: MongoQuery = parts.length
                 ? { [`$${combinator}`]: parts }
-                : {};
+                : combinator === "and"
+                  ? {}
+                  : { $nor: [{}] };
             return group.not ? { $nor: [joined] } : joined;
         },
     );

@@ -14,6 +14,9 @@
 //   member of the engine, on api/engine.mdx; every field of the document's types on
 //   api/json-document.mdx;
 // - every export of each formatter and parser subpath is on api/formats.mdx;
+// - every export of @fragiola/query-builder-vue (index.ts, and its /drag-and-drop entry) besides
+//   the core's, and every part of its QueryBuilder namespace (the React parts), is on api/vue.mdx,
+//   each part a row of its components table;
 // - every example is linked (`/examples/<id>`) or embedded (`<Example id="<id>"`) from a page.
 //
 // Interfaces are read the way Calendar's test reads them: fields are the 4-space-indented
@@ -239,6 +242,56 @@ describe("the React reference", () => {
                     true,
                 );
             }
+        }
+    });
+});
+
+describe("the Vue reference", () => {
+    const VUE_SRC = join(ROOT, "packages/vue/src");
+    const vueIndex = read(join(VUE_SRC, "index.ts"));
+    const vueDragAndDrop = read(join(VUE_SRC, "drag-and-drop/index.ts"));
+    const mdx = page("vue");
+
+    it("re-exports the core and exports the QueryBuilder namespace from parts.ts", () => {
+        expect(vueIndex).toMatch(
+            /^export \* from "@fragiola\/query-builder";$/m,
+        );
+        expect(vueIndex).toMatch(/export \* as QueryBuilder from "\.\/parts"/);
+        expect(vueDragAndDrop).toMatch(
+            /^export \* from "@fragiola\/query-builder\/drag-and-drop";$/m,
+        );
+    });
+
+    it("names every export of the Vue package, and of its /drag-and-drop entry, on api/vue.mdx", () => {
+        const names = [
+            ...exportedNames(vueIndex),
+            ...exportedNames(vueDragAndDrop),
+        ];
+        expect(names).toContain("useRuleValue");
+        expect(names).toContain("DropIndicatorSlots");
+        expect(names.filter((name) => !mentions(mdx, name))).toEqual([]);
+        expect(mdx).toContain("@fragiola/query-builder-vue/drag-and-drop");
+    });
+
+    it("lists every part, the React package's, as a row of its components table", () => {
+        const vueParts = exportedNames(read(join(VUE_SRC, "parts.ts")));
+        expect([...vueParts].sort()).toEqual(
+            [...exportedNames(read(join(REACT_SRC, "parts.ts")))].sort(),
+        );
+        for (const name of vueParts) {
+            expect(mdx, `QueryBuilder.${name}`).toMatch(
+                new RegExp(`^\\| \`QueryBuilder\\.${name}\` \\|`, "m"),
+            );
+        }
+        expect(mdx).toMatch(/^\| `DropIndicator` \|/m);
+    });
+
+    it("maps every common React prop of a part to Vue", () => {
+        const table = section(mdx, "How React's props map") ?? "";
+        for (const prop of ["render", "className", "ref", "onAnnounce"]) {
+            expect(table, `React's ${prop}`).toMatch(
+                new RegExp(`^\\| \`${prop}[\`={]`, "m"),
+            );
         }
     });
 });

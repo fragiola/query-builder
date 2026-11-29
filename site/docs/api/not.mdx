@@ -7,6 +7,9 @@ description: A group's negation as a toggle button with aria-pressed - a press r
 the opposite of its current value. A negated group is written as `NOT ( … )` in SQL, `$nor` in
 MongoDB and `!` in JsonLogic and CEL. Its label ("Not", an icon) is yours.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - It follows the WAI-ARIA toggle button pattern: `aria-pressed` is `true` while the group is
@@ -20,6 +23,8 @@ group), `disabled` and `data-disabled` with its group. The group itself carries 
 
 ## Usage
 
+<Framework name="react">
+
 ```tsx title="group-header.tsx"
 import { QueryBuilder } from "@fragiola/query-builder-react";
 
@@ -32,6 +37,26 @@ export function GroupHeader() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-header.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+</script>
+
+<template>
+    <div class="header">
+        <!-- the state is in aria-pressed: `.not[aria-pressed="true"]` -->
+        <QueryBuilder.Not class="not">NOT</QueryBuilder.Not>
+        <QueryBuilder.Combinator>AND / OR</QueryBuilder.Combinator>
+    </div>
+</template>
+```
+
+</Framework>
 
 `[aria-pressed="true"]` is the selector for its pressed look.
 

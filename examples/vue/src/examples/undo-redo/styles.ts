@@ -1,0 +1,49 @@
+// How the undo history looks: the buttons and the steps, then the builder (as in nested-groups).
+// Colours are palette roles, sizes and shapes the theme's --qb-* tokens.
+
+export const root =
+    "palette-surface flex flex-col gap-4 p-4 font-(family-name:--qb-font) text-(length:--qb-size) text-palette-contrast outline-none";
+
+export const group =
+    "palette-raised flex flex-col gap-(--qb-gap) rounded-(--qb-radius) border border-(--qb-line) bg-(--qb-group-bg) p-(--qb-group-padding) shadow-(--qb-shadow) data-not:border-palette-ring";
+
+export const header = "flex flex-wrap items-center gap-2";
+
+export const spacer = "flex-1";
+
+const toggle =
+    "rounded-(--qb-rule-radius) border border-(--qb-line) px-2.5 py-1 font-(--qb-header-weight) [text-transform:var(--qb-header-case)] text-palette-accent transition-colors duration-(--qb-motion) hover:bg-(--qb-hover-bg) focus-visible:outline-(length:--qb-focus-width) focus-visible:outline-palette-ring disabled:opacity-50";
+
+export const combinator = toggle;
+
+export const not = `${toggle} aria-pressed:bg-palette-accent aria-pressed:text-palette-base`;
+
+export const rules = "flex flex-col gap-(--qb-gap) ps-(--qb-indent)";
+
+/** A child's row: the branch's elbow (::before) and the line on to the next sibling (::after). */
+export const item = [
+    "relative",
+    "before:pointer-events-none before:absolute before:content-[''] before:top-0 before:h-[calc(var(--qb-handle-size)/2+0.375rem)] before:-start-[calc(var(--qb-indent)/2)] before:w-[calc(var(--qb-indent)/2-0.25rem)]",
+    "before:border-s-(length:--qb-branch-width) before:border-b-(length:--qb-branch-width) before:border-(--qb-branch) before:[border-style:var(--qb-branch-style)] before:rounded-es-(--qb-branch-radius)",
+    "after:pointer-events-none after:absolute after:content-[''] after:top-0 after:-bottom-(--qb-gap) after:-start-[calc(var(--qb-indent)/2)] after:border-s-(length:--qb-branch-width) after:border-(--qb-branch) after:[border-style:var(--qb-branch-style)] last:after:hidden",
+].join(" ");
+
+export const rule =
+    "palette-raised flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) bg-(--qb-rule-bg) p-1.5";
+
+export const select = "w-auto min-w-32";
+
+export const value = "w-auto min-w-28 flex-1";
+
+/** The history: Undo and Redo, then the steps undo goes back through, the next one first. */
+export const bar = "flex flex-wrap items-start gap-3";
+
+export const buttons = "flex items-center gap-2";
+
+export const steps =
+    "flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm";
+
+export const step =
+    "rounded-(--qb-rule-radius) border border-(--qb-line) bg-(--qb-rule-bg) px-2 py-0.5 text-palette-contrast first:border-palette-ring";
+
+export const empty = "px-1 py-0.5 text-palette-accent";

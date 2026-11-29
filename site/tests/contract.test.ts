@@ -142,7 +142,7 @@ describe("project.json", () => {
             contract: 1,
             slug: "query-builder",
             title: "Query Builder",
-            frameworks: ["react"],
+            frameworks: ["react", "vue"],
             defaultFramework: "react",
             repository: "https://github.com/fragiola/query-builder",
         });

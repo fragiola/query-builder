@@ -13,6 +13,8 @@ changes the model only by running commands.
 [`useQueryBuilder`](/docs/api/hooks#usequerybuilder), and calls `createQueryBuilderEngine` only to
 write an adapter or to test without one.
 
+<Framework name="react">
+
 ```tsx
 import { type QueryBuilderTypes, useQueryBuilder } from "@fragiola/query-builder-react";
 import { dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
@@ -28,6 +30,27 @@ function FocusFirstRule({ ruleId }: { ruleId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="focus-first-rule.vue"
+<script setup lang="ts">
+import { type QueryBuilderTypes, useQueryBuilder } from "@fragiola/query-builder-vue";
+import { dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+const props = defineProps<{ ruleId: string }>();
+const { engine } = useQueryBuilder<QueryBuilderTypes, typeof FEATURES>();
+</script>
+
+<template>
+    <button type="button" @click="engine.run('focus', { nodeId: props.ruleId })">Go to the first rule</button>
+</template>
+```
+
+</Framework>
 
 ## `createQueryBuilderEngine`
 
@@ -103,11 +126,11 @@ words (and their language) are yours. An `Announcement` is:
 | `to` | `Placement \| null` | where a drag would drop (`drag-over`) or dropped (`drop`); null over no valid target |
 
 Edits of a value, a field, a flag or a combinator (the `set-` commands) and batches announce
-nothing: the control that changed already says so. `QueryBuilder.Root`'s `onAnnounce` is this
+nothing: the control that changed already says so. `QueryBuilder.Root`'s `onAnnounce` (`@announce` in Vue) is this
 subscription.
 
-```tsx title="announcer.tsx"
-import type { Announcement } from "@fragiola/query-builder-react";
+```ts title="announcer.ts"
+import type { Announcement } from "@fragiola/query-builder";
 
 export function announcementText(announcement: Announcement): string | undefined {
     switch (announcement.kind) {
@@ -131,7 +154,7 @@ export function announcementText(announcement: Announcement): string | undefined
 
 ## The adapter surface
 
-`engine.adapter` is for adapter authors (the React adapter's `Root` and its parts call it); an
+`engine.adapter` is for adapter authors (the React and the Vue adapters' `Root` and their parts call it); an
 app never needs it.
 
 | member | signature | description |

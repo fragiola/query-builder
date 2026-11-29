@@ -6,7 +6,7 @@ description: Write a query as SQL, MongoDB, JsonLogic or CEL, and read SQL, Json
 A query is a JSON document, so turning it into something a database or a rules engine runs is a
 function of that document. The package ships four formatters and three parsers, each on its own
 subpath: an app bundles only the ones it imports, and the root entry carries none of them. They
-are pure functions of the document and the fields: they need no model, no React and no DOM, so the
+are pure functions of the document and the fields: they need no model, no framework and no DOM, so the
 same call runs in a component, a server route or a worker.
 
 What to run, where to send it, and what to do with what was left out stays **yours**.
@@ -25,14 +25,29 @@ Every option and result field is on [Formatters and parsers](/docs/api/formats).
 
 ## Importing a format
 
-In a React app, import from the adapter's subpaths. They re-export the core's, so a server that
-never renders imports the very same functions from `@fragiola/query-builder`:
+In an app, import from the adapter's subpaths (`@fragiola/query-builder-react/…` or
+`@fragiola/query-builder-vue/…`). They re-export the core's, so a server that never renders
+imports the very same functions from `@fragiola/query-builder`:
+
+<Framework name="react">
 
 ```ts title="client.ts"
 import { formatMongoDb } from "@fragiola/query-builder-react/format/mongodb";
 import { formatSql } from "@fragiola/query-builder-react/format/sql";
 import { parseSql } from "@fragiola/query-builder-react/parse/sql";
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```ts title="client.ts"
+import { formatMongoDb } from "@fragiola/query-builder-vue/format/mongodb";
+import { formatSql } from "@fragiola/query-builder-vue/format/sql";
+import { parseSql } from "@fragiola/query-builder-vue/parse/sql";
+```
+
+</Framework>
 
 ```ts title="server.ts"
 import { formatSql } from "@fragiola/query-builder/format/sql";
@@ -83,9 +98,9 @@ age > 30 && (plan == "pro" || firstName.startsWith("O'Br"))
 Each format writes its own idioms: MongoDB a negated group as `$nor`, text operators as escaped,
 anchored regexes and a field compared with another field as `$expr`; JsonLogic only its standard
 operations, so any JsonLogic engine runs it; CEL method calls for text and double-quoted strings
-with CEL's escapes. An empty group matches every row in SQL (`1 = 1`) and every document in
-MongoDB (`{}`); in JsonLogic and CEL it is its combinator's identity, `true` for `and` and `false`
-for `or`.
+with CEL's escapes. An empty group is its combinator's identity in every format: an empty `and`
+matches everything (`1 = 1` in SQL, `{}` in MongoDB, `true` in JsonLogic and CEL) and an empty `or`
+matches nothing (`1 = 0`, `{ $nor: [{}] }`, `false`). A negated empty group is the opposite.
 
 <Example id="export-formats" />
 
@@ -126,8 +141,8 @@ import {
     type FieldConfig,
     type QueryBuilderModel,
     QueryBuilderValidationError,
-} from "@fragiola/query-builder-react";
-import { parseSql } from "@fragiola/query-builder-react/parse/sql";
+} from "@fragiola/query-builder";
+import { parseSql } from "@fragiola/query-builder/parse/sql";
 
 const fields: readonly FieldConfig[] = [
     { name: "age", datatype: "number" },
@@ -169,7 +184,10 @@ parameterized clause from its `params` option, so `parseSql(sql, { params })` re
 
 The model is the app's, and it has no command that replaces its whole query: loading a parsed
 document creates a **new model**, which you hand to `QueryBuilder.Root`. A new model identity is a
-new query builder: every part renders again.
+new query builder: every part renders again. (`load-sql.ts` imports the core's names; in an app,
+the same names come from the adapter.)
+
+<Framework name="react">
 
 ```tsx title="import-sql.tsx"
 import { QueryBuilder, type QueryBuilderModel } from "@fragiola/query-builder-react";
@@ -202,6 +220,46 @@ export function ImportSql({ initial }: { initial: QueryBuilderModel }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="import-sql.vue"
+<script setup lang="ts">
+import { QueryBuilder, type QueryBuilderModel } from "@fragiola/query-builder-vue";
+import { ref, shallowRef } from "vue";
+import { loadSql } from "./load-sql";
+
+const props = defineProps<{ initial: QueryBuilderModel }>();
+// a shallow ref: the model is replaced, never made reactive
+const model = shallowRef(props.initial);
+const issues = ref<string[]>([]);
+
+function load(event: Event) {
+    const text = new FormData(event.target as HTMLFormElement).get("sql");
+    const loaded = loadSql(String(text ?? ""));
+    if (Array.isArray(loaded)) issues.value = loaded;
+    else {
+        issues.value = [];
+        model.value = loaded;
+    }
+}
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model">
+        <form @submit.prevent="load">
+            <textarea name="sql" aria-label="SQL WHERE clause" />
+            <button type="submit">Load</button>
+            <p v-if="issues.length > 0" role="alert">{{ issues.join("; ") }}</p>
+        </form>
+        <!-- your QueryBuilder.Group and its rules -->
+    </QueryBuilder.Root>
+</template>
+```
+
+</Framework>
 
 <Example id="import-sql" />
 

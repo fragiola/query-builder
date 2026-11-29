@@ -94,6 +94,8 @@ Only loading an invalid document throws (`QueryBuilderValidationError`,
 exactly when its command would be refused, with the reason beside it. The
 [max levels](/examples/max-levels) example disables "Group" at the deepest level:
 
+<Framework name="react">
+
 ```tsx
 function AddGroup({ groupId }: { groupId: string }) {
     const { model } = useQueryBuilder();
@@ -110,6 +112,29 @@ function AddGroup({ groupId }: { groupId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="add-group.vue"
+<script setup lang="ts">
+import { useQueryBuilder } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+
+const props = defineProps<{ groupId: string }>();
+const { model } = useQueryBuilder();
+// asked again when the prop changes; the model itself is no reactive state
+const check = computed(() => model.check("group.add", { groupId: props.groupId }));
+</script>
+
+<template>
+    <button type="button" :disabled="!check.ok" :title="check.ok ? undefined : check.error.message"
+        @click="model.run('group.add', { groupId: props.groupId })">Group</button>
+</template>
+```
+
+</Framework>
 
 A dry run never asks your `createId` for an id, so a question never consumes one. The
 [disabled and muted](/examples/disabled-and-muted) example asks `model.can` before offering to

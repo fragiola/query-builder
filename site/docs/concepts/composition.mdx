@@ -1,11 +1,11 @@
 ---
 title: Composition
-description: You own the recursion. A group's Rules call your function with each child's id and type, and a child group renders its own Rules again.
+description: You own the recursion. A group's Rules call your function (your slot in Vue) with each child's id and type, and a child group renders its own Rules again.
 ---
 
 The package renders no tree for you. `QueryBuilder.Group` is a group's element and
-`QueryBuilder.Rules` its list of children; what goes in each child is your function's, and a
-child group renders the same component again. So every level of the query is markup you wrote:
+`QueryBuilder.Rules` its list of children; what goes in each child is your function's (your
+default slot's, in Vue), and a child group renders the same component again. So every level of the query is markup you wrote:
 a header with buttons, branch lines, a collapsed state, a different look for the root.
 
 ## The parts
@@ -21,13 +21,16 @@ a header with buttons, branch lines, a collapsed state, a different look for the
 | `QueryBuilder.Not` | `button`, `aria-pressed` | negates the group |
 | `DropIndicator` | `div` | where a drag would drop (`/drag-and-drop`) |
 
-Each one is replaceable through `render`, and each has a hook for an element you write entirely
+Each one is replaceable through `render` (`as` or the `#render` slot in Vue), and each has a hook for an element you write entirely
 yourself (`useGroup`, `useRule`, the control hooks): [The primitive contract](/docs/concepts/primitive-contract).
 
 ## The children function
 
 `QueryBuilder.Rules` calls its children function once per child, with a reference to it,
-`{ id, type }`, and puts what it returns in the child's item element:
+`{ id, type }`, and puts what it returns in the child's item element. In Vue the children
+function is the default scoped slot, `v-slot="{ child }"`:
+
+<Framework name="react">
 
 ```tsx
 import { QueryBuilder, type QueryBuilderChild } from "@fragiola/query-builder-react";
@@ -43,8 +46,21 @@ function renderChild(child: QueryBuilderChild) {
 <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>;
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<QueryBuilder.Rules v-slot="{ child }">
+    <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+    <RuleRow v-else :node-id="child.id" />
+</QueryBuilder.Rules>
+```
+
+</Framework>
+
 The reference is the same object for as long as the child is the same node, and the call is
-memoized on the function and that object. So an edit inside a rule calls no children function
+memoized on the function (the slot, in Vue) and that object. So an edit inside a rule calls no children function
 again: neither for that rule nor for its siblings.
 
 ### Why the child, and not the node
@@ -53,9 +69,11 @@ A rule is immutable: typing a letter in its value makes a new rule object. A fun
 received the node would be called again on every keystroke, and would re-render your whole rule
 row (its handle, its four controls, its buttons) for a letter in one input. With `{ id, type }`,
 nothing above the value control renders: each of your components reads what it shows through its
-own part hook, and only the value control's slice changed.
+own part hook (composable), and only the value control's slice changed.
 
 Read the node yourself where you need it, in the component that shows it:
+
+<Framework name="react">
 
 ```tsx
 function RuleSummary({ nodeId }: { nodeId: string }) {
@@ -64,7 +82,30 @@ function RuleSummary({ nodeId }: { nodeId: string }) {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-summary.vue"
+<script setup lang="ts">
+import { useRuleField } from "@fragiola/query-builder-vue";
+import { fieldLabel } from "./fields";
+
+const props = defineProps<{ nodeId: string }>();
+// an id is a value, a ref or a getter: a getter follows the prop
+const { state } = useRuleField(() => props.nodeId);
+</script>
+
+<template>
+    <span>{{ fieldLabel(state.field) }}</span>
+</template>
+```
+
+</Framework>
+
 ## Keep the function stable
+
+<Framework name="react">
 
 The memo holds while the function is the same. A function declared inline is a new one on every
 render of its component, which calls it again for every child. Declare it outside the component
@@ -94,12 +135,54 @@ function GroupBlock({ nodeId, compact }: { nodeId?: string; compact: boolean }) 
 When `compact` changes, every child is rendered again, which is what a change of the app's state
 should do. Between changes, an edit renders nothing but its control.
 
+</Framework>
+
+<Framework name="vue">
+
+The memo holds while the slot is the same. A template's slot is compiled again on every render of
+its component, but Vue marks one that reads only its scope and reactive state as **stable**, and
+`QueryBuilder.Rules` then hands its children one function for its whole life: a new child calls
+the slot, an edit calls nothing. A slot that reads a prop or a ref (`compact`) is stable too: Vue
+tracks that read in each child's item, so when `compact` changes, every child renders again, which
+is what a change of the app's state should do.
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string; compact: boolean }>();
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="props.nodeId" aria-label="Group">
+        <QueryBuilder.Rules v-slot="{ child }">
+            <!-- a component's template names itself by its file name: the recursion -->
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" :compact="props.compact" />
+            <RuleRow v-else :node-id="child.id" :compact="props.compact" />
+        </QueryBuilder.Rules>
+    </QueryBuilder.Group>
+</template>
+```
+
+What makes a slot **dynamic** renders every child again on each render of its component: a
+`v-if` or a `v-for` on the `<template #default>` itself, or a slot written in a render function
+(`h(QueryBuilder.Rules, null, { default: … })`), which Vue wraps anew every time, as an inline
+function in React. Keep the condition inside the slot's content instead, and give a render
+function's slots `$stable: true` (Vue's own hint) when they read only their scope.
+
+</Framework>
+
 ## Style the item elements
 
 Each child sits in an item element (`role="listitem"`, `data-query-builder-part="item"`). Its
-props come from `item` on `Rules`: a `className` or `style` (each a value or a function of the
-item's state, `{ id, type }`), a `render`, any DOM prop. Give it a stable object too, declared
-outside the component, since a new object re-renders every item:
+props come from `item` on `Rules`. Give it a stable object, declared once, since a new object
+re-renders every item:
+
+<Framework name="react">
+
+In React, `item` takes a `className` or `style` (each a value or a function of the item's state,
+`{ id, type }`), a `render`, any DOM prop:
 
 ```tsx
 const ITEM = {
@@ -112,6 +195,29 @@ const ITEM = {
 </QueryBuilder.Rules>;
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<script setup lang="ts">
+// attributes for every item element, merged under its own; `as` replaces its element
+const ITEM = { class: "item" };
+</script>
+
+<template>
+    <QueryBuilder.Rules v-slot="{ child }" class="rules" :item="ITEM">
+        <RuleRow :node-id="child.id" />
+    </QueryBuilder.Rules>
+</template>
+```
+
+In Vue, `item` is an object of attributes (`class`, `style`, any attribute, and `as`), with no
+function form: style a group's item and a rule's item apart through what is inside them
+(`.item:has(> [data-query-builder-part="group"])`).
+
+</Framework>
+
 The item elements are where branch lines go: a border on the item, an elbow in its `::before`.
 
 ## Nested groups
@@ -120,6 +226,8 @@ A group is the same component at every level. `QueryBuilder.Group` and `useGroup
 group's `nodeId`; at the top of `QueryBuilder.Root`, outside any node, they default to the root
 group. Pass the child's id everywhere else, as `renderChild` does. `useGroup` gives the group's
 `level` (1 for the root), so the root can differ:
+
+<Framework name="react">
 
 ```tsx
 function GroupBlock({ nodeId }: { nodeId?: string }) {
@@ -160,6 +268,42 @@ function GroupBlock({ nodeId }: { nodeId?: string }) {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder, useGroup, useQueryBuilder } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string }>();
+const { model } = useQueryBuilder();
+const { state } = useGroup(() => props.nodeId);
+const root = computed(() => state.value.level === 1);
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="props.nodeId" :aria-label="root ? 'Query' : `Group at level ${state.level}`">
+        <div class="group-header">
+            <QueryBuilder.Not>NOT</QueryBuilder.Not>
+            <QueryBuilder.Combinator v-slot="{ combinator }">{{ combinator.toUpperCase() }}</QueryBuilder.Combinator>
+            <button type="button" @click="model.run('rule.add', { groupId: state.nodeId })">Rule</button>
+            <button type="button" @click="model.run('group.add', { groupId: state.nodeId })">Group</button>
+            <button v-if="!root" type="button" aria-label="Remove group"
+                @click="model.run('node.remove', { nodeId: state.nodeId })">×</button>
+        </div>
+        <QueryBuilder.Rules v-slot="{ child }" class="rules">
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+            <RuleRow v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+    </QueryBuilder.Group>
+</template>
+```
+
+</Framework>
+
 `QueryBuilder.Rules`, `Combinator`, `Not` and `Handle` inside a group read its id from the
 group, so they take no `nodeId`. Inside a `QueryBuilder.Rule`, the handle and every control hook
 read the rule's.
@@ -169,8 +313,10 @@ read the rule's.
 ## Your own buttons
 
 Adding, removing, cloning, grouping and ungrouping are your buttons running commands, from
-`useQueryBuilder()`'s model. It subscribes to nothing, so a component that calls it renders only
+`useQueryBuilder()`'s model. It subscribes to nothing (in Vue, it is no reactive state), so a component that calls it renders only
 for its own reasons:
+
+<Framework name="react">
 
 ```tsx
 function RuleActions({ nodeId }: { nodeId: string }) {
@@ -187,3 +333,23 @@ function RuleActions({ nodeId }: { nodeId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-actions.vue"
+<script setup lang="ts">
+import { useQueryBuilder } from "@fragiola/query-builder-vue";
+
+const props = defineProps<{ nodeId: string }>();
+const { model } = useQueryBuilder();
+</script>
+
+<template>
+    <button type="button" aria-label="Duplicate rule" @click="model.run('node.clone', { nodeId: props.nodeId })">⧉</button>
+    <button type="button" aria-label="Wrap in a group" @click="model.run('node.group', { nodeId: props.nodeId })">()</button>
+</template>
+```
+
+</Framework>

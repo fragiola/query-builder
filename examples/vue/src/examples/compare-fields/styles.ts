@@ -1,0 +1,26 @@
+// How the compare fields example looks: one class string per part. Colours are palette roles,
+// sizes and shapes the theme's --qb-* tokens.
+
+export const root =
+    "palette-surface flex flex-col gap-(--qb-gap) p-4 font-(family-name:--qb-font) text-(length:--qb-size) text-palette-contrast";
+
+export const group =
+    "palette-raised flex flex-col gap-(--qb-gap) rounded-(--qb-radius) border border-(--qb-line) bg-(--qb-group-bg) p-(--qb-group-padding) shadow-(--qb-shadow)";
+
+export const header = "flex flex-wrap items-center gap-2";
+
+export const combinator =
+    "rounded-(--qb-rule-radius) border border-(--qb-line) px-2.5 py-1 font-(--qb-header-weight) [text-transform:var(--qb-header-case)] text-palette-accent hover:bg-(--qb-hover-bg) focus-visible:outline-(length:--qb-focus-width) focus-visible:outline-palette-ring";
+
+export const rules = "flex flex-col gap-(--qb-gap)";
+
+export const rule =
+    "palette-raised flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) bg-(--qb-rule-bg) p-1.5 data-invalid:ring-1 data-invalid:ring-palette-ring";
+
+export const select = "w-auto min-w-36";
+
+export const value = "w-auto min-w-32 flex-1";
+
+/** The query as SQL. */
+export const sql =
+    "overflow-x-auto whitespace-pre-wrap rounded-(--qb-rule-radius) border border-(--qb-line) bg-(--qb-rule-bg) p-2 font-mono text-xs text-palette-contrast";

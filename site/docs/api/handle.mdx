@@ -85,6 +85,36 @@ const { state } = useRuleField();
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="rule-handle.ts"
+@Component({
+    selector: "rule-handle",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <!-- the state is in data-* and state(): \`.handle[data-dragging]\`, \`.handle[tabindex="0"]\` -->
+        <button queryBuilderHandle [attr.aria-label]="'Move rule: ' + field.state().field"
+            aria-describedby="query-keys-help" class="handle">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+                <circle cx="4" cy="3" r="1" />
+                <circle cx="8" cy="3" r="1" />
+                <circle cx="4" cy="9" r="1" />
+                <circle cx="8" cy="9" r="1" />
+            </svg>
+        </button>
+    `,
+})
+export class RuleHandle {
+    protected readonly field = injectRuleField();
+}
+```
+
+`[queryBuilderHandle]` goes on your `button` (it sets `type="button"`); `#handle="queryBuilderHandle"`
+gives its `state()`.
+
+</Framework>
+
 Inside a `QueryBuilder.Rule` or `QueryBuilder.Group` it needs no `nodeId`. Give the root group a
 handle too: it is where the tab stop starts.
 

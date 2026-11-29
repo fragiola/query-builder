@@ -17,6 +17,9 @@
 // - every export of @fragiola/query-builder-vue (index.ts, and its /drag-and-drop entry) besides
 //   the core's, and every part of its QueryBuilder namespace (the React parts), is on api/vue.mdx,
 //   each part a row of its components table;
+// - every export of @fragiola/query-builder-angular (src/public-api.ts, and its /drag-and-drop
+//   entry) besides the core's is on api/angular.mdx, every directive of `QUERY_BUILDER` (and
+//   `DropIndicator`) a row of its directives table;
 // - every example is linked (`/examples/<id>`) or embedded (`<Example id="<id>"`) from a page.
 //
 // Interfaces are read the way Calendar's test reads them: fields are the 4-space-indented
@@ -293,6 +296,68 @@ describe("the Vue reference", () => {
                 new RegExp(`^\\| \`${prop}[\`={]`, "m"),
             );
         }
+    });
+});
+
+describe("the Angular reference", () => {
+    const ANGULAR = join(ROOT, "packages/angular");
+    const angularIndex = read(join(ANGULAR, "src/public-api.ts"));
+    const angularDragAndDrop = read(
+        join(ANGULAR, "drag-and-drop/public-api.ts"),
+    );
+    const directives = join(ANGULAR, "src/lib/directives");
+    const mdx = page("angular");
+
+    it("re-exports the core and the drag feature", () => {
+        expect(angularIndex).toMatch(
+            /^export \* from "@fragiola\/query-builder";$/m,
+        );
+        expect(angularDragAndDrop).toMatch(
+            /^export \* from "@fragiola\/query-builder\/drag-and-drop";$/m,
+        );
+    });
+
+    it("names every export of the Angular package, and of its /drag-and-drop entry, on api/angular.mdx", () => {
+        const names = [
+            ...exportedNames(angularIndex),
+            ...exportedNames(angularDragAndDrop),
+        ];
+        expect(names).toContain("injectRuleValue");
+        expect(names).toContain("DropIndicatorContext");
+        expect(names.filter((name) => !mentions(mdx, name))).toEqual([]);
+        expect(mdx).toContain("@fragiola/query-builder-angular/drag-and-drop");
+    });
+
+    it("lists every directive, the React parts and the controls, as a row of its directives table", () => {
+        const selectors = [
+            ...readdirSync(directives).map((file) =>
+                read(join(directives, file)),
+            ),
+            read(join(ANGULAR, "drag-and-drop/drop-indicator.directive.ts")),
+        ].flatMap((source) =>
+            [...source.matchAll(/selector: "(?:ng-template)?\[(\w+)\]"/g)].map(
+                ([, name]) => name ?? "",
+            ),
+        );
+        expect(selectors).toHaveLength(14);
+        for (const name of selectors) {
+            const structural =
+                name === "queryBuilderChild" ||
+                name === "queryBuilderDropIndicator";
+            const row = structural ? `\\*${name}` : `\\[${name}\\]`;
+            expect(mdx, name).toMatch(new RegExp(`^\\| \`${row}\` \\|`, "m"));
+        }
+    });
+
+    it("maps every common React prop of a part to Angular", () => {
+        const table = section(mdx, "How React's props map") ?? "";
+        for (const prop of ["render", "className", "ref", "onAnnounce"]) {
+            expect(table, `React's ${prop}`).toMatch(
+                new RegExp(`^\\| \`${prop}[\`={]`, "m"),
+            );
+        }
+        expect(table).toContain("children function");
+        expect(table).toContain("useRuleField()");
     });
 });
 

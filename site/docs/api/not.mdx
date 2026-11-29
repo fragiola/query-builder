@@ -58,6 +58,18 @@ import { QueryBuilder } from "@fragiola/query-builder-vue";
 
 </Framework>
 
+<Framework name="angular">
+
+```html title="group header (a template's part)"
+<div class="header">
+    <!-- the state is in aria-pressed: `.not[aria-pressed="true"]` -->
+    <button queryBuilderNot class="not">NOT</button>
+    <button queryBuilderCombinator>AND / OR</button>
+</div>
+```
+
+</Framework>
+
 `[aria-pressed="true"]` is the selector for its pressed look.
 
 ## Props

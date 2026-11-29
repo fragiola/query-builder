@@ -14,7 +14,9 @@ does not render the query again.
 Each part reads its slice of the model (its attributes, its state) through a per-node store, and
 keeps the same snapshot object while nothing in it differs, so React skips the render. In Vue the
 query never enters Vue's reactivity: each node has a version in a shallow ref, a part's computed
-reads it and keeps its last object while nothing differs, so no render effect runs:
+reads it and keeps its last object while nothing differs, so no render effect runs. In Angular
+the same versions are signals, a part's snapshot a computed that keeps its last object, and the
+attributes are written by the part's effect, so no component of yours is marked:
 
 - **Typing in a value** re-renders that value control. Not the rule, its handle, its other
   controls, its siblings, or any group above it. A group subscribes to its own fields and to the
@@ -26,7 +28,7 @@ reads it and keeps its last object while nothing differs, so no render effect ru
   once (its `data-query-builder-path` changed); their controls and your components do not render.
 - **A drag** re-renders the dragged node's parts and the drop targets it passes, nothing else.
 
-The package tests these counts, in React and in Vue alike: an edit in a 1,000-rule query renders
+The package tests these counts, in React, Vue and Angular alike: an edit in a 1,000-rule query renders
 no ancestor and no sibling (H1), and an add or a removal renders no sibling rule's content (H5).
 
 ## Create the model once
@@ -61,14 +63,35 @@ const model = createQueryBuilderModel(QUERY, { fields: FIELDS });
 
 </Framework>
 
+<Framework name="angular">
+
+In Angular a new model mounts nothing again: every part reads the root's model through a signal,
+so another model is read in place (a node whose id and type stay keeps its elements, and the
+focus stays where it was). Create the model once, in a field of the component, never inside a
+signal of its own; a model you replace (a restore, an undo) goes in a `signal` bound to the root:
+
+```ts
+// once per component: the query is frozen data that stays out of Angular's reactivity
+protected readonly model = signal(createQueryBuilderModel(QUERY, { fields: FIELDS }));
+```
+
+```html
+<div [queryBuilderRoot]="model()"><!-- … --></div>
+```
+
+There is no `[(query)]`: the model is the app's, and the core has no command that replaces the
+whole query.
+
+</Framework>
+
 To load another query (a restore, an undo), create a new model on purpose and render it (in Vue,
-hold it in a `shallowRef`); the
+hold it in a `shallowRef`; in Angular, in a `signal`); the
 [undo and redo](/examples/undo-redo) example does it for each step.
 
 ## Keep the children function stable
 
 `QueryBuilder.Rules` calls its children function (its default slot, in Vue) again for every child
-when it changes.
+when it changes (in Angular, `*queryBuilderChild` renders each child once).
 
 <Framework name="react">
 
@@ -119,9 +142,35 @@ scope (a stable slot that closes over other values of the render keeps the first
 
 </Framework>
 
+<Framework name="angular">
+
+There is no function to keep stable: `*queryBuilderChild` creates each child's view once, when the
+child appears, with a context that never changes. What its template reads of your component
+(`dense()`) is read again when it changes, in every child's view, and only then:
+
+```html
+<div queryBuilderRules>
+    <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+        <rule-row [nodeId]="child.id" [dense]="dense()" />
+    </div>
+</div>
+```
+
+Make your components OnPush: a part writes its attributes itself (an effect, never a host
+binding of your view), so an edit marks only the components whose template reads a state that
+changed. One exception is Angular's own rule: a template listener (`(input)` on a value input)
+marks its component and every ancestor component for check, so typing runs the templates of the
+value's rule row and its groups once more, with nothing changed, and renders no sibling. The same
+edit as a command (`model().run("rule.set-value", …)`) renders the value's component only. Both
+are tested. Zoneless, the root renders a change before the next task: one render per root and
+task, however many commits it had.
+
+</Framework>
+
 The `item` prop of `Rules` is the props of every item element: a new object re-renders every
 item, so declare it once (`const ITEM = { className: "item" }` in React, outside the component;
-`const ITEM = { class: "item" }` in Vue's `<script setup>`).
+`const ITEM = { class: "item" }` in Vue's `<script setup>`). In Angular the item element is yours
+(`[queryBuilderItem]="child"`), its classes in your template.
 
 ## Declare the features once
 
@@ -154,6 +203,25 @@ const FEATURES = [dragAndDrop()];
 <template>
     <QueryBuilder.Root :model="model" :features="FEATURES"><!-- … --></QueryBuilder.Root>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts
+import { dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+
+@Component({
+    selector: "members-filter",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, GroupBlock],
+    template: `<div [queryBuilderRoot]="model" [features]="features"><group-block /></div>`,
+})
+export class MembersFilter {
+    protected readonly model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+    protected readonly features = [dragAndDrop()];
+}
 ```
 
 </Framework>
@@ -205,12 +273,53 @@ const sql = computed(() => formatSql(query.value, { fields: FIELDS }).sql);
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="sql-preview.ts"
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    input,
+    signal,
+} from "@angular/core";
+import type { QueryBuilderModel } from "@fragiola/query-builder-angular";
+import { formatSql } from "@fragiola/query-builder-angular/format/sql";
+import { FIELDS } from "./fields";
+
+@Component({
+    selector: "sql-preview",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `<pre>{{ sql() }}</pre>`,
+})
+export class SqlPreview {
+    readonly model = input.required<QueryBuilderModel>();
+    private readonly query = signal<ReturnType<QueryBuilderModel["get"]> | undefined>(undefined);
+    protected readonly sql = computed(() => {
+        const query = this.query();
+        return query ? formatSql(query, { fields: FIELDS }).sql : "";
+    });
+
+    constructor() {
+        // follows another model too: the subscription is made again, the old one stopped
+        effect((onCleanup) => {
+            const model = this.model();
+            this.query.set(model.get("query"));
+            onCleanup(model.subscribe(() => this.query.set(model.get("query"))));
+        });
+    }
+}
+```
+
+</Framework>
+
 Use `model.get("query-json")` where a document is wanted once: a save, a request body, a
 `{ version: 1, query }` built from the subscribed root group.
 
 ## Keep each control in its own component
 
-Each part hook (each composable) subscribes for the component that calls it. A component that calls
+Each part hook (each composable, each injection function and control directive) subscribes for the component that calls it. A component that calls
 `useRuleField`, `useRuleOperator` and `useRuleValue` together renders for a change of any of them;
 three components, one per control, render one each. The rule row itself calls no control hook,
 so it renders only when its own attributes change.
@@ -218,7 +327,7 @@ so it renders only when its own attributes change.
 ## The budgets and the hot paths
 
 Size is a gate of the build, minified and gzipped: the core root stays within 7 KB, the React root
-within 4 KB, the Vue root within 5 KB, and each format, parser and feature pays its own budget only when imported
+within 4 KB, the Vue root within 5 KB, the Angular root within 7 KB, and each format, parser and feature pays its own budget only when imported
 ([Installation](/docs/getting-started/installation#what-each-entry-costs)). Each hot path has a
 target and a deterministic work count that the tests gate:
 

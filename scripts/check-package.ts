@@ -7,12 +7,14 @@
 //   condition, and use only the `types`, `import` and `default` conditions, with targets in `dist`
 //   that the tarball holds;
 // - publint (strict) and attw (`esm-only` profile) pass on the tarball;
-// - every package is the core or an adapter of `ADAPTERS` (React and Vue today; the Angular Epic
-//   adds its own), and each adapter depends on the core at its exact version and passes its smoke
-//   test: a scratch app outside the workspace that installs the adapter's tarball only (the core
-//   tarball comes as its dependency), typechecks, builds and loads its dev server (`reactSmoke`: a
+// - every package is the core or an adapter of `ADAPTERS` (React, Vue and Angular), and each
+//   adapter depends on the core at its exact version and passes its smoke test: a scratch app
+//   outside the workspace that installs the adapter's tarball only (the core tarball comes as its
+//   dependency), typechecks, builds and loads its dev server (`reactSmoke`: a
 //   Vite + React app, its pins the React package's own devDependencies; `vueSmoke`: a Vite + Vue
-//   app of single-file components checked by vue-tsc on TypeScript 6, its pins examples/vue's).
+//   app of single-file components checked by vue-tsc on TypeScript 6, its pins examples/vue's;
+//   `angularSmoke`: a zoneless Vite + Angular app (@analogjs/vite-plugin-angular) of standalone
+//   components checked by `ngc` with strict templates, its pins the Angular package's own).
 import { execFileSync, spawn } from "node:child_process";
 import {
     mkdirSync,
@@ -613,10 +615,251 @@ async function vueSmoke(
     await loadThroughDevServer(app, "/src/main.ts");
 }
 
+// Everything from the Angular package, the core included: an Angular app installs that one only.
+// Standalone OnPush components, bootstrapped zoneless: every directive (`QUERY_BUILDER`) on the
+// app's own elements, the typed template contexts (`*queryBuilderChild="let child"`,
+// `*queryBuilderDropIndicator="let drop"`), the state through `exportAs`, `(announce)`, the
+// injection functions typed by the registry, drag and drop and a formatter from their entries.
+// \`ngc\` checks the templates strictly against the published declarations.
+const ANGULAR_SMOKE_MAIN = `import {
+    ChangeDetectionStrategy,
+    Component,
+    input,
+    provideZonelessChangeDetection,
+} from "@angular/core";
+import { bootstrapApplication } from "@angular/platform-browser";
+import {
+    type Announcement,
+    createQueryBuilderModel,
+    injectQueryBuilder,
+    injectRuleValue,
+    QUERY_BUILDER,
+} from "@fragiola/query-builder-angular";
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+import { formatSql } from "@fragiola/query-builder-angular/format/sql";
+import { parseSql } from "@fragiola/query-builder-angular/parse/sql";
+
+type Types = { field: "name" | "age"; operator: string; combinator: "and" | "or" };
+
+const fields = [
+    { name: "name", datatype: "text", label: "Name" },
+    { name: "age", datatype: "number", label: "Age" },
+] as const;
+
+@Component({
+    selector: "app-value",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: \`<input queryBuilderValue aria-label="Value" [value]="text()" (input)="value.set($any($event.target).value)" />\`,
+})
+class Value {
+    readonly value = injectRuleValue();
+    text(): string {
+        return String(this.value.state().value ?? "");
+    }
+}
+
+@Component({
+    selector: "app-rule",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, DropIndicator, Value],
+    template: \`
+        <div [queryBuilderRule]="nodeId()">
+            <button queryBuilderHandle aria-label="Move rule"></button>
+            <select queryBuilderField #field="queryBuilderField" aria-label="Field" (change)="field.set($any($event.target).value)">
+                @for (name of field.state().fields; track name) {
+                    <option [value]="name" [selected]="name === field.state().field">{{ name }}</option>
+                }
+            </select>
+            <select queryBuilderOperator #operator="queryBuilderOperator" aria-label="Operator" (change)="operator.set($any($event.target).value)">
+                @for (name of operator.state().operators; track name) {
+                    <option [value]="name">{{ name }}</option>
+                }
+            </select>
+            <app-value />
+            <div *queryBuilderDropIndicator="let drop" [class.copy]="drop.copy"></div>
+        </div>
+    \`,
+})
+class Rule {
+    readonly nodeId = input.required<string>();
+}
+
+@Component({
+    selector: "app-group",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, Rule],
+    template: \`
+        <fieldset [queryBuilderGroup]="nodeId()" #group="queryBuilderGroup" aria-label="Group" [attr.data-level]="group.state().level">
+            <button queryBuilderHandle aria-label="Move group"></button>
+            <button queryBuilderCombinator #c="queryBuilderCombinator">{{ c.state().combinator }}</button>
+            <button queryBuilderNot>Not</button>
+            <button type="button" (click)="add()">Add rule</button>
+            <div queryBuilderRules>
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+                    @if (child.type === "group") {
+                        <app-group [nodeId]="child.id" />
+                    } @else {
+                        <app-rule [nodeId]="child.id" />
+                    }
+                </div>
+            </div>
+        </fieldset>
+    \`,
+})
+class Group {
+    readonly nodeId = input<string>();
+    private readonly qb = injectQueryBuilder<Types>();
+    add(): void {
+        const model = this.qb.model();
+        model.run("rule.add", { groupId: this.nodeId() ?? model.get("query").id });
+    }
+}
+
+@Component({
+    selector: "app-root",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, Group],
+    template: \`
+        <div [queryBuilderRoot]="model" [features]="features" (announce)="announced($event)">
+            <app-group />
+            <output>{{ sql() }}</output>
+            <output>{{ parsed.issues.length }}</output>
+        </div>
+    \`,
+})
+class App {
+    readonly parsed = parseSql("name = 'Ada' AND age > 30");
+    readonly model = createQueryBuilderModel<Types>(
+        { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+        { fields },
+    );
+    readonly features = [dragAndDrop()];
+    sql(): string {
+        return formatSql(this.model.get("query-json"), { fields }).sql;
+    }
+    announced(announcement: Announcement): void {
+        console.log(announcement.kind);
+    }
+}
+
+bootstrapApplication(App, {
+    providers: [provideZonelessChangeDetection()],
+}).catch((error: unknown) => console.error(error));
+`;
+
+/**
+ * A scratch Vite + Angular app in `dir` (@analogjs/vite-plugin-angular) that depends on the Angular
+ * tarball only (the core tarball comes as its dependency), on the Angular tools and TypeScript 6.0
+ * (the Angular package's own pins, what its tests and build run on).
+ */
+function writeAngularSmokeApp(
+    dir: string,
+    core: string,
+    angular: string,
+): void {
+    const version = (name: string) => smokeVersion("packages/angular", name);
+    const manifest = {
+        name: "query-builder-smoke-angular",
+        private: true,
+        type: "module",
+        dependencies: {
+            "@angular/common": version("@angular/common"),
+            "@angular/compiler": version("@angular/compiler"),
+            "@angular/core": version("@angular/core"),
+            "@angular/platform-browser": version("@angular/platform-browser"),
+            "@fragiola/query-builder-angular": `file:${angular}`,
+            rxjs: version("rxjs"),
+        },
+        devDependencies: {
+            "@analogjs/vite-plugin-angular": version(
+                "@analogjs/vite-plugin-angular",
+            ),
+            "@angular/build": version("@angular/build"),
+            "@angular/compiler-cli": version("@angular/compiler-cli"),
+            typescript: version("typescript"),
+            vite: version("vite"),
+        },
+    };
+    writeFileSync(
+        join(dir, "package.json"),
+        `${JSON.stringify(manifest, null, 4)}\n`,
+    );
+    // the core tarball for the version the Angular tarball pins; the Analog plugin's TypeScript is
+    // the app's (6.0), and @angular/build's native helpers keep their prebuilt binaries
+    writeFileSync(
+        join(dir, "pnpm-workspace.yaml"),
+        [
+            "overrides:",
+            `  "@fragiola/query-builder": "file:${core}"`,
+            "packageExtensions:",
+            '  "@analogjs/vite-plugin-angular":',
+            "    peerDependencies:",
+            '      typescript: "*"',
+            "allowBuilds:",
+            "  esbuild: true",
+            '  "@parcel/watcher": false',
+            "  lmdb: false",
+            "  msgpackr-extract: false",
+            "",
+        ].join("\n"),
+    );
+    writeFileSync(
+        join(dir, "vite.config.js"),
+        `import angular from "@analogjs/vite-plugin-angular";\nimport { defineConfig } from "vite";\n\nexport default defineConfig({ plugins: [angular({ tsconfig: "tsconfig.json" })] });\n`,
+    );
+    writeFileSync(
+        join(dir, "index.html"),
+        `<!doctype html>\n<html lang="en">\n<body>\n<app-root></app-root>\n<script type="module" src="/src/main.ts"></script>\n</body>\n</html>\n`,
+    );
+    // strict, strict templates, with the published declarations checked too (no skipLibCheck)
+    const tsconfig = {
+        compilerOptions: {
+            target: "ES2022",
+            lib: ["ES2022", "DOM", "DOM.Iterable"],
+            module: "ESNext",
+            moduleResolution: "bundler",
+            strict: true,
+            noUncheckedIndexedAccess: true,
+            verbatimModuleSyntax: true,
+            useDefineForClassFields: false,
+            types: [],
+        },
+        angularCompilerOptions: {
+            strictTemplates: true,
+            strictInjectionParameters: true,
+            strictInputAccessModifiers: true,
+        },
+        include: ["src"],
+    };
+    writeFileSync(
+        join(dir, "tsconfig.json"),
+        `${JSON.stringify(tsconfig, null, 4)}\n`,
+    );
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "src/main.ts"), ANGULAR_SMOKE_MAIN);
+}
+
+/**
+ * The Angular smoke test: the scratch zoneless Vite + Angular app installs the Angular tarball,
+ * typechecks (ngc, strict templates), builds and loads its dev server.
+ */
+async function angularSmoke(
+    app: string,
+    tarballs: { core: string; adapter: string },
+): Promise<void> {
+    writeAngularSmokeApp(app, tarballs.core, tarballs.adapter);
+    run("pnpm", ["install", "--no-frozen-lockfile"], app);
+    run("pnpm", ["exec", "ngc", "-p", "tsconfig.json", "--noEmit"], app);
+    run("pnpm", ["exec", "vite", "build"], app);
+    await loadThroughDevServer(app, "/src/main.ts");
+}
+
 /** Every adapter, one per package under packages/ but the core (`unlistedPackages` checks it). */
 export const ADAPTERS: readonly AdapterCheck[] = [
     { dir: "react", framework: "react", smoke: reactSmoke },
     { dir: "vue", framework: "vue", smoke: vueSmoke },
+    { dir: "angular", framework: "angular", smoke: angularSmoke },
 ];
 
 /** The packages/ directories that are neither the core nor an adapter of `adapters`. */

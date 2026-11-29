@@ -59,6 +59,29 @@ const LABELS: Readonly<Record<string, string>> = { and: "All of", or: "Any of" }
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="combinator-button.ts"
+const LABELS: Readonly<Record<string, string>> = { and: "All of", or: "Any of" };
+
+@Component({
+    selector: "combinator-button",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <!-- the directive on your button: the label from its state() -->
+        <button queryBuilderCombinator #c="queryBuilderCombinator" class="combinator">
+            {{ labels[c.state().combinator] }}
+        </button>
+    `,
+})
+export class CombinatorButton {
+    protected readonly labels = LABELS;
+}
+```
+
+</Framework>
+
 Inside a `QueryBuilder.Group` it needs no `nodeId`. Put a description of what it does in
 `aria-describedby` if your label is only the combinator's name.
 

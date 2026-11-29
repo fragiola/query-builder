@@ -1,11 +1,12 @@
 ---
 title: Composition
-description: You own the recursion. A group's Rules call your function (your slot in Vue) with each child's id and type, and a child group renders its own Rules again.
+description: You own the recursion. A group's Rules call your function (slot, template) with each child's id and type; a child group renders its own Rules again.
 ---
 
 The package renders no tree for you. `QueryBuilder.Group` is a group's element and
 `QueryBuilder.Rules` its list of children; what goes in each child is your function's (your
-default slot's, in Vue), and a child group renders the same component again. So every level of the query is markup you wrote:
+default slot's, in Vue; your `*queryBuilderChild` template's, in Angular), and a child group
+renders the same component again. So every level of the query is markup you wrote:
 a header with buttons, branch lines, a collapsed state, a different look for the root.
 
 ## The parts
@@ -21,8 +22,9 @@ a header with buttons, branch lines, a collapsed state, a different look for the
 | `QueryBuilder.Not` | `button`, `aria-pressed` | negates the group |
 | `DropIndicator` | `div` | where a drag would drop (`/drag-and-drop`) |
 
-Each one is replaceable through `render` (`as` or the `#render` slot in Vue), and each has a hook for an element you write entirely
-yourself (`useGroup`, `useRule`, the control hooks): [The primitive contract](/docs/concepts/primitive-contract).
+Each one is replaceable through `render` (`as` or the `#render` slot in Vue; in Angular every
+part is a directive on your own element: `[queryBuilderGroup]`, `[queryBuilderRules]`, …), and each
+has a hook for an element you write entirely yourself (`useGroup`, `useRule`, the control hooks): [The primitive contract](/docs/concepts/primitive-contract).
 
 ## The children function
 
@@ -59,8 +61,29 @@ function renderChild(child: QueryBuilderChild) {
 
 </Framework>
 
+<Framework name="angular">
+
+In Angular the children function is a template inside `[queryBuilderRules]`,
+`*queryBuilderChild="let child"`, whose element is the child's item
+(`[queryBuilderItem]="child"`):
+
+```html
+<div queryBuilderRules>
+    <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+        @if (child.type === "group") {
+            <group-block [nodeId]="child.id" />
+        } @else {
+            <rule-row [nodeId]="child.id" />
+        }
+    </div>
+</div>
+```
+
+</Framework>
+
 The reference is the same object for as long as the child is the same node, and the call is
-memoized on the function (the slot, in Vue) and that object. So an edit inside a rule calls no children function
+memoized on the function (the slot, in Vue; in Angular, each child's view is created once) and
+that object. So an edit inside a rule calls no children function
 again: neither for that rule nor for its siblings.
 
 ### Why the child, and not the node
@@ -69,7 +92,7 @@ A rule is immutable: typing a letter in its value makes a new rule object. A fun
 received the node would be called again on every keystroke, and would re-render your whole rule
 row (its handle, its four controls, its buttons) for a letter in one input. With `{ id, type }`,
 nothing above the value control renders: each of your components reads what it shows through its
-own part hook (composable), and only the value control's slice changed.
+own part hook (composable, injection function or control directive), and only the value control's slice changed.
 
 Read the node yourself where you need it, in the component that shows it:
 
@@ -99,6 +122,24 @@ const { state } = useRuleField(() => props.nodeId);
 <template>
     <span>{{ fieldLabel(state.field) }}</span>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="rule-summary.ts"
+@Component({
+    selector: "rule-summary",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `<span>{{ label() }}</span>`,
+})
+export class RuleSummary {
+    readonly nodeId = input.required<string>();
+    // an id is a value or a getter: a getter follows the input
+    private readonly field = injectRuleField(() => this.nodeId());
+    protected readonly label = computed(() => fieldLabel(this.field.state().field));
+}
 ```
 
 </Framework>
@@ -173,6 +214,42 @@ function's slots `$stable: true` (Vue's own hint) when they read only their scop
 
 </Framework>
 
+<Framework name="angular">
+
+In Angular there is no function to keep stable: `*queryBuilderChild` creates one view per child,
+once, when the child appears, and its context (`child`) never changes, so an edit creates nothing
+and renders no other child. What the template reads of your component's state (a `compact`
+input) is read again when it changes, in every child's view, which is what a change of the app's
+state should do.
+
+```ts title="group-block.ts"
+@Component({
+    selector: "group-block",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, RuleRow],
+    template: `
+        <div [queryBuilderGroup]="nodeId()" aria-label="Group">
+            <div queryBuilderRules>
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+                    <!-- a standalone component names itself in its own template: the recursion -->
+                    @if (child.type === "group") {
+                        <group-block [nodeId]="child.id" [compact]="compact()" />
+                    } @else {
+                        <rule-row [nodeId]="child.id" [compact]="compact()" />
+                    }
+                </div>
+            </div>
+        </div>
+    `,
+})
+export class GroupBlock {
+    readonly nodeId = input<string>();
+    readonly compact = input(false);
+}
+```
+
+</Framework>
+
 ## Style the item elements
 
 Each child sits in an item element (`role="listitem"`, `data-query-builder-part="item"`). Its
@@ -215,6 +292,23 @@ const ITEM = { class: "item" };
 In Vue, `item` is an object of attributes (`class`, `style`, any attribute, and `as`), with no
 function form: style a group's item and a rule's item apart through what is inside them
 (`.item:has(> [data-query-builder-part="group"])`).
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular the item element is yours: `[queryBuilderItem]` sits on the element of the
+`*queryBuilderChild` template, so it takes your classes, styles and attributes directly, and may
+read the child (`child.type`):
+
+```html
+<div queryBuilderRules class="rules">
+    <div *queryBuilderChild="let child" [queryBuilderItem]="child"
+        [class]="child.type === 'group' ? 'item item-group' : 'item item-rule'">
+        <rule-row [nodeId]="child.id" />
+    </div>
+</div>
+```
 
 </Framework>
 
@@ -304,6 +398,54 @@ const root = computed(() => state.value.level === 1);
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="group-block.ts"
+@Component({
+    selector: "group-block",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, RuleRow],
+    template: `
+        <div [queryBuilderGroup]="nodeId()" [attr.aria-label]="root() ? 'Query' : 'Group at level ' + group.state().level">
+            <div class="group-header">
+                <button queryBuilderNot>NOT</button>
+                <button queryBuilderCombinator #c="queryBuilderCombinator">{{ c.state().combinator.toUpperCase() }}</button>
+                <button type="button" (click)="run('rule.add')">Rule</button>
+                <button type="button" (click)="run('group.add')">Group</button>
+                @if (!root()) {
+                    <button type="button" aria-label="Remove group" (click)="remove()">×</button>
+                }
+            </div>
+            <div queryBuilderRules class="rules">
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+                    @if (child.type === "group") {
+                        <group-block [nodeId]="child.id" />
+                    } @else {
+                        <rule-row [nodeId]="child.id" />
+                    }
+                </div>
+            </div>
+        </div>
+    `,
+})
+export class GroupBlock {
+    readonly nodeId = input<string>();
+    private readonly qb = injectQueryBuilder();
+    protected readonly group = injectGroup(() => this.nodeId());
+    protected readonly root = computed(() => this.group.state().level === 1);
+
+    protected run(command: "rule.add" | "group.add") {
+        this.qb.model().run(command, { groupId: this.group.state().nodeId });
+    }
+
+    protected remove() {
+        this.qb.model().run("node.remove", { nodeId: this.group.state().nodeId });
+    }
+}
+```
+
+</Framework>
+
 `QueryBuilder.Rules`, `Combinator`, `Not` and `Handle` inside a group read its id from the
 group, so they take no `nodeId`. Inside a `QueryBuilder.Rule`, the handle and every control hook
 read the rule's.
@@ -313,8 +455,9 @@ read the rule's.
 ## Your own buttons
 
 Adding, removing, cloning, grouping and ungrouping are your buttons running commands, from
-`useQueryBuilder()`'s model. It subscribes to nothing (in Vue, it is no reactive state), so a component that calls it renders only
-for its own reasons:
+`useQueryBuilder()`'s model (`injectQueryBuilder()` in Angular). It subscribes to nothing (in Vue,
+it is no reactive state; in Angular, its signals change only for another model), so a component
+that calls it renders only for its own reasons:
 
 <Framework name="react">
 
@@ -350,6 +493,33 @@ const { model } = useQueryBuilder();
     <button type="button" aria-label="Duplicate rule" @click="model.run('node.clone', { nodeId: props.nodeId })">⧉</button>
     <button type="button" aria-label="Wrap in a group" @click="model.run('node.group', { nodeId: props.nodeId })">()</button>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+`injectQueryBuilder()` gives the model as a signal: another model on the root is another value.
+Read it in a handler (as here), a `computed` or an `effect`, never in a constructor or a field
+initializer, where the root has not been given its model yet.
+
+```ts title="rule-actions.ts"
+@Component({
+    selector: "rule-actions",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <button type="button" aria-label="Duplicate rule" (click)="run('node.clone')">⧉</button>
+        <button type="button" aria-label="Wrap in a group" (click)="run('node.group')">()</button>
+    `,
+})
+export class RuleActions {
+    readonly nodeId = input.required<string>();
+    private readonly qb = injectQueryBuilder();
+
+    protected run(command: "node.clone" | "node.group") {
+        this.qb.model().run(command, { nodeId: this.nodeId() });
+    }
+}
 ```
 
 </Framework>

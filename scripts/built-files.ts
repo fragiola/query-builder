@@ -14,6 +14,20 @@ export function chunksOf(source: string): string[] {
     ].map(([, name]) => name ?? "");
 }
 
+/**
+ * The sibling entries an ng-packagr bundle imports by the package's own name
+ * (`@fragiola/query-builder-angular/internal` is `fragiola-query-builder-angular-internal.mjs`
+ * beside it): an Angular package's entry shares code with another entry only through its public
+ * API, so what it pays includes that entry. A name with no such file (the core's) is not one.
+ */
+export function siblingEntriesOf(source: string): string[] {
+    return [
+        ...source.matchAll(
+            /(?:from|import)\s*\(?\s*["']@fragiola\/([^"']+)["']/g,
+        ),
+    ].map(([, name]) => `fragiola-${(name ?? "").replaceAll("/", "-")}.mjs`);
+}
+
 /** A package's built files, relative to its `dist`: tsdown's `*.js`, ng-packagr's `fesm2022/*.mjs`. */
 export function builtFiles(dist: string): string[] {
     const fesm = join(dist, "fesm2022");

@@ -25,8 +25,8 @@ Every option and result field is on [Formatters and parsers](/docs/api/formats).
 
 ## Importing a format
 
-In an app, import from the adapter's subpaths (`@fragiola/query-builder-react/…` or
-`@fragiola/query-builder-vue/…`). They re-export the core's, so a server that never renders
+In an app, import from the adapter's subpaths (`@fragiola/query-builder-react/…`,
+`@fragiola/query-builder-vue/…` or `@fragiola/query-builder-angular/…`). They re-export the core's, so a server that never renders
 imports the very same functions from `@fragiola/query-builder`:
 
 <Framework name="react">
@@ -45,6 +45,16 @@ import { parseSql } from "@fragiola/query-builder-react/parse/sql";
 import { formatMongoDb } from "@fragiola/query-builder-vue/format/mongodb";
 import { formatSql } from "@fragiola/query-builder-vue/format/sql";
 import { parseSql } from "@fragiola/query-builder-vue/parse/sql";
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="client.ts"
+import { formatMongoDb } from "@fragiola/query-builder-angular/format/mongodb";
+import { formatSql } from "@fragiola/query-builder-angular/format/sql";
+import { parseSql } from "@fragiola/query-builder-angular/parse/sql";
 ```
 
 </Framework>
@@ -184,7 +194,8 @@ parameterized clause from its `params` option, so `parseSql(sql, { params })` re
 
 The model is the app's, and it has no command that replaces its whole query: loading a parsed
 document creates a **new model**, which you hand to `QueryBuilder.Root`. A new model identity is a
-new query builder: every part renders again. (`load-sql.ts` imports the core's names; in an app,
+new query builder: every part renders again (in Angular, every part reads the new model in
+place). (`load-sql.ts` imports the core's names; in an app,
 the same names come from the adapter.)
 
 <Framework name="react">
@@ -257,6 +268,57 @@ function load(event: Event) {
         <!-- your QueryBuilder.Group and its rules -->
     </QueryBuilder.Root>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular the model goes in a `signal` bound to the root: another model is read in place by every
+part, nothing mounts again, and the focus stays where it was.
+
+```ts title="import-sql.ts"
+import { ChangeDetectionStrategy, Component, input, signal } from "@angular/core";
+import { QUERY_BUILDER, type QueryBuilderModel } from "@fragiola/query-builder-angular";
+import { loadSql } from "./load-sql";
+
+@Component({
+    selector: "import-sql",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <div [queryBuilderRoot]="model()">
+            <form (submit)="load($event)">
+                <textarea name="sql" aria-label="SQL WHERE clause"></textarea>
+                <button type="submit">Load</button>
+                @if (issues().length > 0) {
+                    <p role="alert">{{ issues().join("; ") }}</p>
+                }
+            </form>
+            <!-- your [queryBuilderGroup] and its rules -->
+        </div>
+    `,
+})
+export class ImportSql {
+    readonly initial = input.required<QueryBuilderModel>();
+    protected readonly loaded = signal<QueryBuilderModel | undefined>(undefined);
+    protected readonly issues = signal<string[]>([]);
+    // the loaded model, else the one the app gave
+    protected model() {
+        return this.loaded() ?? this.initial();
+    }
+
+    protected load(event: SubmitEvent) {
+        event.preventDefault();
+        const text = new FormData(event.target as HTMLFormElement).get("sql");
+        const loaded = loadSql(String(text ?? ""));
+        if (Array.isArray(loaded)) this.issues.set(loaded);
+        else {
+            this.issues.set([]);
+            this.loaded.set(loaded);
+        }
+    }
+}
 ```
 
 </Framework>

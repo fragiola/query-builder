@@ -94,6 +94,27 @@ const ITEM = { class: "item" };
 
 </Framework>
 
+<Framework name="angular">
+
+```html title="group-children (a template's part)"
+<!-- the template is rendered once per child, its element the child's item -->
+<div queryBuilderRules class="rules">
+    <div *queryBuilderChild="let child" [queryBuilderItem]="child" class="item">
+        @if (child.type === "group") {
+            <group-block [nodeId]="child.id" />
+        } @else {
+            <rule-row [nodeId]="child.id" />
+        }
+    </div>
+</div>
+```
+
+In Angular the children function is the `*queryBuilderChild` template inside
+`[queryBuilderRules]`, and `item` is your own element with `[queryBuilderItem]="child"` (its
+classes and attributes yours); `#rules="queryBuilderRules"` gives the list's `state()`.
+
+</Framework>
+
 `[data-empty]` is where an empty group's placeholder goes (`.rules[data-empty]::after`), with
 your words.
 

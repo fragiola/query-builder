@@ -126,6 +126,58 @@ function announce(announcement: Announcement) {
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="query.ts"
+import { ChangeDetectionStrategy, Component, signal } from "@angular/core";
+import {
+    type Announcement,
+    createQueryBuilderModel,
+    type FieldConfig,
+    QUERY_BUILDER,
+} from "@fragiola/query-builder-angular";
+
+const FIELDS: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+];
+
+@Component({
+    selector: "app-query",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <!-- the state is in data-* and in state(): \`.query[data-dragging]\` styles a drag -->
+        <div [queryBuilderRoot]="model" class="query" (announce)="announce($event)">
+            <div queryBuilderGroup aria-label="Query">
+                <!-- the header and [queryBuilderRules] -->
+            </div>
+            <p role="status">{{ message() }}</p>
+        </div>
+    `,
+})
+export class Query {
+    protected readonly model = createQueryBuilderModel(
+        { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+        { fields: FIELDS },
+    );
+    protected readonly message = signal("");
+
+    protected announce(announcement: Announcement) {
+        if (announcement.kind === "rule.add") this.message.set("Rule added");
+        if (announcement.kind === "node.remove") this.message.set("Removed");
+    }
+}
+```
+
+In Angular the root is `[queryBuilderRoot]="model"` on your element, with `[features]` and
+`(announce)`; `#qb="queryBuilderRoot"` gives its `state()`. A new model on the input is read in
+place by every part (nothing mounts again), and there is no `[(query)]`: the model is the app's.
+Zoneless, the root renders a change of the query before the next task, one render per root and
+task, an error of that render to your `ErrorHandler`.
+
+</Framework>
+
 ## Props
 
 The root's own props (`RootProps<T, F>`). It also takes the [common props](#common-props) and every
@@ -187,6 +239,20 @@ In Vue, `render` is `as` (a tag or a component) or the `#render` scoped slot, `c
 `style` are plain `class` and `style` with no function form (the state is in `data-*`, and in the
 slot's `state`), and a template ref on a part is its component, its element `$el`
 ([Vue primitives](/docs/api/vue)).
+
+</Framework>
+
+<Framework name="angular">
+
+```html
+<fieldset queryBuilderGroup #group="queryBuilderGroup" aria-label="Query" [disabled]="group.state().disabled">
+    <!-- … -->
+</fieldset>
+```
+
+In Angular every part is a directive on your own element, which is the `render`: its classes,
+styles and attributes are yours, its state is `state()` through `exportAs`, and a template
+reference variable (`#group`) is your element ([Angular directives](/docs/api/angular)).
 
 </Framework>
 

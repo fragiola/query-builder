@@ -19,8 +19,8 @@ which work the same way.
 A field is a `name` the rules refer to and a `datatype` (`text`, `number`, `boolean`, `date`,
 `select`), which gives its operators, its default value and the editor its value needs. Anything
 else on it is yours: here a `label`, which the package never reads and your controls render. (The
-types are the core's, `@fragiola/query-builder`; the React and the Vue package re-export them, so
-an app imports them from its own package.)
+types are the core's, `@fragiola/query-builder`; the React, the Vue and the Angular package
+re-export them, so an app imports them from its own package.)
 
 ```ts title="fields.ts"
 import type { FieldConfig } from "@fragiola/query-builder";
@@ -206,13 +206,84 @@ the group's `role="list"`: it puts each child in a `listitem` and renders its de
 
 </Framework>
 
+<Framework name="angular">
+
+Create the model once, in a field of the component: the query is frozen data that stays out of
+Angular's reactivity (each part reads its own node through signals). The parts are directives on
+your own elements, and `QUERY_BUILDER` imports them all.
+
+```ts title="members-filter.ts"
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import {
+    createQueryBuilderModel,
+    injectQueryBuilder,
+    QUERY_BUILDER,
+} from "@fragiola/query-builder-angular";
+import { FIELDS } from "./fields";
+import { QUERY } from "./query";
+import { RuleRow } from "./rule-row";
+
+@Component({
+    selector: "add-rule",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `<button type="button" (click)="add()">Add rule</button>`,
+})
+export class AddRule {
+    private readonly qb = injectQueryBuilder();
+
+    protected add() {
+        const model = this.qb.model();
+        model.run("rule.add", { groupId: model.get("query").id });
+    }
+}
+
+@Component({
+    selector: "members-filter",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, AddRule, RuleRow],
+    template: `
+        <div [queryBuilderRoot]="model" class="query">
+            <div queryBuilderGroup aria-label="Members filter" class="group">
+                <div class="group-header">
+                    <button queryBuilderCombinator #c="queryBuilderCombinator">
+                        {{ c.state().combinator.toUpperCase() }}
+                    </button>
+                    <add-rule />
+                </div>
+                <div queryBuilderRules class="rules">
+                    <!-- one view per child, created once: an edit renders no other child -->
+                    <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+                        <rule-row [nodeId]="child.id" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    `,
+})
+export class MembersFilter {
+    protected readonly model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+}
+```
+
+`[queryBuilderCombinator]` is a button that switches the group to the next combinator (`and`,
+then `or`); its label is yours, from its `state()` (`#c="queryBuilderCombinator"`).
+`[queryBuilderRules]` is the group's `role="list"`: the `*queryBuilderChild` template inside it is
+rendered once per child with `let child`, a `{ id, type }` that stays the same object while the
+child does, and its element is the child's `listitem` (`[queryBuilderItem]="child"`)
+([Composition](/docs/concepts/composition)). `injectQueryBuilder()` gives the model as a signal:
+read it in a handler, a `computed` or an `effect`, never in a constructor or a field initializer,
+where the root has not been given its model yet.
+
+</Framework>
+
 </Step>
 <Step>
 
 ## Render a rule and its controls
 
 `QueryBuilder.Rule` is the rule's element, with its state as `data-*` attributes. It renders no
-control: each one is your element with a part hook (a composable in Vue), `useRuleField`,
+control: each one is your element with a part hook (a composable in Vue, a control directive or
+an injection function in Angular), `useRuleField`,
 `useRuleOperator` and `useRuleValue`. Each gives `{ state, props, set }`: what the control shows,
 the attributes to spread on your element, and `set(value)`, which runs the command. Inside a
 `QueryBuilder.Rule`, they find their rule by themselves.
@@ -437,6 +508,131 @@ function typed(text: string) {
         :type="state.editor === 'number' || state.editor === 'date' ? state.editor : 'text'"
         :value="String(state.value ?? '')" @input="set(typed(($event.target as HTMLInputElement).value))" />
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular each control is a directive on your element: `[queryBuilderField]`,
+`[queryBuilderOperator]` and `[queryBuilderValue]` keep the part's attributes and `disabled` on it,
+and give `state()` and `set(value)` through `exportAs`; `injectRuleValue()` gives the same control
+to a component's class. Each control is its own OnPush component, so a keystroke in the value
+renders the value's component only.
+
+```ts title="rule-row.ts"
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import {
+    type FieldOption,
+    type FieldOptionGroup,
+    injectQueryBuilder,
+    injectRuleValue,
+    QUERY_BUILDER,
+} from "@fragiola/query-builder-angular";
+import { fieldLabel, OPERATOR_LABELS } from "./fields";
+
+@Component({
+    selector: "field-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <select queryBuilderField #c="queryBuilderField" aria-label="Field"
+            (change)="c.set($any($event.target).value)">
+            @for (name of c.state().fields; track name) {
+                <option [value]="name" [selected]="name === c.state().field">{{ label(name) }}</option>
+            }
+        </select>
+    `,
+})
+export class FieldSelect {
+    protected readonly label = fieldLabel;
+}
+
+@Component({
+    selector: "operator-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <select queryBuilderOperator #c="queryBuilderOperator" aria-label="Operator"
+            (change)="c.set($any($event.target).value)">
+            @for (operator of c.state().operators; track operator) {
+                <option [value]="operator" [selected]="operator === c.state().operator">
+                    {{ labels[operator] ?? operator }}
+                </option>
+            }
+        </select>
+    `,
+})
+export class OperatorSelect {
+    protected readonly labels = OPERATOR_LABELS;
+}
+
+/** The control the field's datatype calls for (`state().editor`). */
+@Component({
+    selector: "value-input",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        @let state = value.state();
+        @switch (state.editor) {
+            @case ("none") {}
+            @case ("checkbox") {
+                <input queryBuilderValue type="checkbox" aria-label="Value" [checked]="state.value === true"
+                    (change)="value.set($any($event.target).checked)" />
+            }
+            @case ("select") {
+                <select queryBuilderValue aria-label="Value" (change)="value.set($any($event.target).value)">
+                    @for (option of options(); track option.value) {
+                        <option [value]="option.value" [selected]="option.value === state.value">
+                            {{ option.label ?? option.value }}
+                        </option>
+                    }
+                </select>
+            }
+            @default {
+                <input queryBuilderValue aria-label="Value"
+                    [type]="state.editor === 'number' || state.editor === 'date' ? state.editor : 'text'"
+                    [value]="state.value ?? ''" (input)="value.set(typed($any($event.target).value))" />
+            }
+        }
+    `,
+})
+export class ValueInput {
+    protected readonly value = injectRuleValue();
+    protected readonly options = computed(() =>
+        this.value.state().options.flatMap((option) =>
+            Array.isArray(option.options)
+                ? [...(option as FieldOptionGroup).options]
+                : [option as FieldOption],
+        ),
+    );
+
+    protected typed(text: string) {
+        return this.value.state().editor === "number" && text !== "" ? Number(text) : text;
+    }
+}
+
+@Component({
+    selector: "rule-row",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, FieldSelect, OperatorSelect, ValueInput],
+    template: `
+        <div [queryBuilderRule]="nodeId()" class="rule">
+            <field-select />
+            <operator-select />
+            <value-input />
+            <button type="button" aria-label="Remove rule" (click)="remove()">×</button>
+        </div>
+    `,
+})
+export class RuleRow {
+    readonly nodeId = input.required<string>();
+    private readonly qb = injectQueryBuilder();
+
+    protected remove() {
+        this.qb.model().run("node.remove", { nodeId: this.nodeId() });
+    }
+}
 ```
 
 </Framework>

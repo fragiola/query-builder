@@ -1,0 +1,50 @@
+// How the keyboard example looks: one class string per part. Colours are palette roles, sizes and
+// shapes the theme's --qb-* tokens; a handle is a --qb-handle-size square with the theme's focus
+// ring; the branch lines are each item's ::before (the elbow to its
+// row) and ::after (the line down to the next sibling).
+
+export const root =
+    "palette-surface flex flex-col gap-4 p-4 font-(family-name:--qb-font) text-(length:--qb-size) text-palette-contrast";
+
+export const group =
+    "palette-raised flex flex-col gap-(--qb-gap) rounded-(--qb-radius) border border-(--qb-line) bg-(--qb-group-bg) p-(--qb-group-padding) shadow-(--qb-shadow) data-not:border-palette-ring";
+
+export const header = "flex flex-wrap items-center gap-2";
+
+export const spacer = "flex-1";
+
+const toggle =
+    "rounded-(--qb-rule-radius) border border-(--qb-line) px-2.5 py-1 font-(--qb-header-weight) [text-transform:var(--qb-header-case)] text-palette-accent transition-colors duration-(--qb-motion) hover:bg-(--qb-hover-bg) focus-visible:outline-(length:--qb-focus-width) focus-visible:outline-palette-ring disabled:opacity-50";
+
+export const combinator = toggle;
+
+export const rules = "flex flex-col gap-(--qb-gap) ps-(--qb-indent)";
+
+/** A child's row: the branch's elbow (::before) and the line on to the next sibling (::after). */
+export const item = [
+    "relative",
+    "before:pointer-events-none before:absolute before:content-[''] before:top-0 before:h-[calc(var(--qb-handle-size)/2+0.375rem)] before:-start-[calc(var(--qb-indent)/2)] before:w-[calc(var(--qb-indent)/2-0.25rem)]",
+    "before:border-s-(length:--qb-branch-width) before:border-b-(length:--qb-branch-width) before:border-(--qb-branch) before:[border-style:var(--qb-branch-style)] before:rounded-es-(--qb-branch-radius)",
+    "after:pointer-events-none after:absolute after:content-[''] after:top-0 after:-bottom-(--qb-gap) after:-start-[calc(var(--qb-indent)/2)] after:border-s-(length:--qb-branch-width) after:border-(--qb-branch) after:[border-style:var(--qb-branch-style)] last:after:hidden",
+].join(" ");
+
+export const rule =
+    "palette-raised flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) bg-(--qb-rule-bg) p-1.5";
+
+/** Fragiola UI's field row is full width: here it takes its content's, so a rule is one line. */
+export const select = "w-auto min-w-32";
+
+export const value = "w-auto min-w-28 flex-1";
+
+/** A node's handle: the structure's tab stop (`tabindex` from the engine). */
+export const handle =
+    "inline-flex size-(--qb-handle-size) shrink-0 items-center justify-center rounded-(--qb-rule-radius) text-palette-accent hover:bg-(--qb-hover-bg) focus-visible:outline-(length:--qb-focus-width) focus-visible:outline-offset-1 focus-visible:outline-palette-ring [&_svg]:size-4";
+
+export const footer = "flex flex-col gap-2";
+
+export const help =
+    "text-sm text-palette-contrast [&_kbd]:rounded-(--qb-rule-radius) [&_kbd]:border [&_kbd]:border-(--qb-line) [&_kbd]:px-1 [&_kbd]:font-mono [&_kbd]:text-xs";
+
+/** The live region: what the engine announced, in the app's words. */
+export const announcer =
+    "min-h-6 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) px-2 py-0.5 text-sm text-palette-contrast";

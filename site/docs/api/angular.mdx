@@ -1,0 +1,211 @@
+---
+title: Angular directives
+description: The primitives and part hooks for zoneless Angular 22 (directives on your own elements, injection functions, and how each React prop maps onto them).
+---
+
+`@fragiola/query-builder-angular` has every primitive of the React package as a standalone
+attribute directive you put on your own element, and every hook as an injection function, over
+the same core (re-exported whole, so an Angular app installs and imports one package). The
+behaviour, the ARIA, the roles, the `data-*` attributes and the `data-query-builder-part` of every
+element are the same: the React pages of this reference describe each part, and this page says how
+its React API is written in Angular.
+
+```ts
+import {
+    createQueryBuilderModel,
+    injectQueryBuilder,
+    injectRuleValue,
+    QUERY_BUILDER,
+    type QueryBuilderChild,
+} from "@fragiola/query-builder-angular";
+// the drag feature from its own entry, with its part
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+// the formats and parsers on the same subpaths as the core's
+import { formatSql } from "@fragiola/query-builder-angular/format/sql";
+```
+
+The query never enters Angular's reactivity. The model holds frozen data; create it once in a
+field of your component (a model you replace, after a restore or an undo, goes in a `signal`
+bound to the root). Each part reads its node through a computed over that node's version, a signal
+the root moves only for the nodes a commit touched, and writes its attributes with an effect of its
+own, never through your component's bindings: typing in a value renders that value's control only,
+as in React ([performance](/docs/concepts/performance)).
+
+It is zoneless: after a commit of the model or a view change of the engine, the root renders the
+application once, in a microtask, so a key press's result is on the page before the next task (one
+render per root and task; an error of that render goes to your `ErrorHandler`). It needs no
+zone.js, and works the same with `provideZonelessChangeDetection()` and in OnPush components.
+
+## How React's props map
+
+| React | Angular |
+| --- | --- |
+| `<QueryBuilder.Group>` | the directive on your element: `<fieldset queryBuilderGroup>`, `<div [queryBuilderGroup]="child.id">` |
+| `render={<section />}`, `render={(props, state) => …}` | none needed: the directive sits on the element you write, which is Angular's `render`; the state comes through `exportAs` |
+| `className`, `style` | your element's `class` and `style` (and `[class.x]`, `[style.x]`), kept as they are |
+| `className={(state) => …}`, `style={(state) => …}` | the directive's `state()` signal through `exportAs` (`#group="queryBuilderGroup"`, `[class.negated]="group.state().not"`), or a `data-*` selector |
+| `onClick`, `onKeyDown`, … | your listeners (`(click)`, `(keydown)`), run after the part's own |
+| `ref` | a template reference variable (`#group`) is your element; `#group="queryBuilderGroup"` the directive |
+| `children` of a part | your element's content |
+| `Rules`' children function | the `*queryBuilderChild="let child"` template inside `[queryBuilderRules]`: rendered once per child, `child` a `QueryBuilderChild`, `{ id, type }`, the same object while it is the same node |
+| `Rules`' `item` | your own element, the template's: `[queryBuilderItem]="child"` (`role="listitem"`), its classes and attributes yours |
+| `onAnnounce` | the root's output, `(announce)="announce($event)"` |
+| `nodeId` | the directive's own input: `[queryBuilderRule]="child.id"`; a bare attribute (`queryBuilderRule`) takes the enclosing node, as React's default |
+| `features` | `[features]` on `[queryBuilderRoot]` |
+| `useRuleField()` and the other hooks | the injection functions (`injectRuleField()`, …), returning signals, and for the rule's controls the directives `[queryBuilderField]`, `[queryBuilderOperator]`, `[queryBuilderValue]`, `[queryBuilderValueSource]` (below) |
+
+There is no `[(query)]`: the model is the app's, and the core has no command that replaces the
+whole query. Another model on `[queryBuilderRoot]` is read in place by every part (nothing mounts
+again; a node whose id and type stay keeps its element and the focus).
+
+## Directives
+
+`QUERY_BUILDER` lists every directive of the root entry, for a component's `imports`;
+`DropIndicator` comes from `/drag-and-drop`. Each node's directive provides its node to the parts
+and injection functions inside it, in the element injector: a control in a component declared
+inside a `[queryBuilderRule]` finds that rule (content you project with `<ng-content>` finds the
+node where it is declared).
+
+| directive | on | inputs | outputs | `exportAs`, `state()` |
+| --- | --- | --- | --- | --- |
+| `[queryBuilderRoot]` | the element the query builder renders in | `queryBuilderRoot` (the model, required), `features` | `announce` | `queryBuilderRoot`, `RootState` |
+| `[queryBuilderGroup]` | a group's element | `queryBuilderGroup` (the group id; default the enclosing node, else the root group) | | `queryBuilderGroup`, `GroupState` |
+| `[queryBuilderRules]` | a group's list | `queryBuilderRules` (the group id) | | `queryBuilderRules`, `RulesState` |
+| `*queryBuilderChild` | a template inside `[queryBuilderRules]` | `let child` (`QueryBuilderChildContext`) | | |
+| `[queryBuilderItem]` | the child template's element | `queryBuilderItem` (the child, required) | | |
+| `[queryBuilderRule]` | a rule's element | `queryBuilderRule` (the rule id; default the enclosing item's) | | `queryBuilderRule`, `RuleState` |
+| `[queryBuilderHandle]` | your `button` (it sets `type="button"`) | `queryBuilderHandle` (the node id) | | `queryBuilderHandle`, `HandleState` |
+| `[queryBuilderCombinator]` | your `button`: a press switches to the next combinator | `queryBuilderCombinator` (the group id) | | `queryBuilderCombinator`, `GroupCombinatorState` |
+| `[queryBuilderNot]` | your `button`: a press toggles the negation, `aria-pressed` | `queryBuilderNot` (the group id) | | `queryBuilderNot`, `NotState` |
+| `[queryBuilderField]` | your field control (a select's trigger) | `queryBuilderField` (the rule id) | | `queryBuilderField`, `RuleFieldState`, `set(field)` |
+| `[queryBuilderOperator]` | your operator control | `queryBuilderOperator` (the rule id) | | `queryBuilderOperator`, `RuleOperatorState`, `set(operator)` |
+| `[queryBuilderValue]` | your value control (each input of a between) | `queryBuilderValue` (the rule id) | | `queryBuilderValue`, `RuleValueState`, `set(value)` |
+| `[queryBuilderValueSource]` | your value-source control | `queryBuilderValueSource` (the rule id) | | `queryBuilderValueSource`, `RuleValueSourceState`, `set(valueSource)` |
+| `*queryBuilderDropIndicator` | a template inside a rule or a group (`/drag-and-drop`) | `queryBuilderDropIndicator` (the node id), `let drop` (`DropIndicatorContext`) | | |
+
+The directive classes are `QueryBuilderRoot`, `QueryBuilderGroup`, `QueryBuilderRules`,
+`QueryBuilderChildTemplate`, `QueryBuilderItem`, `QueryBuilderRule`, `QueryBuilderHandle`,
+`QueryBuilderCombinator`, `QueryBuilderNot`, `QueryBuilderField`, `QueryBuilderOperator`,
+`QueryBuilderValue`, `QueryBuilderValueSource` and `DropIndicator`. A control directive keeps the
+part's attributes and `disabled` (the value's adds `aria-invalid`) on your element; how the element
+holds its value is yours, bound from `state()` and given back with `set()`.
+
+```ts title="group-block.ts"
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { injectQueryBuilder, QUERY_BUILDER } from "@fragiola/query-builder-angular";
+import { DropIndicator } from "@fragiola/query-builder-angular/drag-and-drop";
+import { RuleRow } from "./rule-row";
+
+@Component({
+    selector: "group-block",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, DropIndicator, RuleRow],
+    template: `
+        <div [queryBuilderGroup]="nodeId()" #group="queryBuilderGroup" aria-label="Group" class="group">
+            <button queryBuilderHandle aria-label="Move group">⋮⋮</button>
+            <button queryBuilderCombinator #c="queryBuilderCombinator">{{ c.state().combinator.toUpperCase() }}</button>
+            <button queryBuilderNot>NOT</button>
+            <button type="button" (click)="add(group.state().nodeId)">Add rule</button>
+            <div queryBuilderRules class="rules">
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child" class="item">
+                    @if (child.type === "group") {
+                        <group-block [nodeId]="child.id" />
+                    } @else {
+                        <rule-row [nodeId]="child.id" />
+                    }
+                </div>
+            </div>
+            <div *queryBuilderDropIndicator class="drop-indicator"></div>
+        </div>
+    `,
+})
+export class GroupBlock {
+    readonly nodeId = input<string>();
+    private readonly qb = injectQueryBuilder();
+
+    protected add(groupId: string) {
+        this.qb.model().run("rule.add", { groupId });
+    }
+}
+```
+
+A child's view is created once, when the child appears, with a context that never changes: an
+edit inside a child renders none of its siblings, and a move inside its group keeps its view.
+
+## Injection functions
+
+Each hook of the [Hooks](/docs/api/hooks) page is an injection function, `inject` for `use`. Call
+it in an injection context (a field initializer or the constructor); its id argument
+(`NodeIdInput`) is a value or a getter (`injectRuleValue(() => this.ruleId())`), and defaults to
+the enclosing `[queryBuilderGroup]`, `[queryBuilderRule]` or `[queryBuilderItem]`, else the root
+group. `state` and `props` are signals.
+
+| injection function | gives |
+| --- | --- |
+| `injectQueryBuilder<T, F>()` | `InjectQueryBuilderResult<T, F>`: `{ model, engine }`, each a signal, another value only for another model |
+| `injectGroup<T>(groupId?)` | `InjectGroupResult<T>`: `{ state, props }`, `state` a `Signal<GroupState<T>>` |
+| `injectRule(ruleId?)` | `InjectRuleResult`: `{ state, props }`, `state` a `Signal<RuleState>` |
+| `injectRuleField<T>(ruleId?)` | `ControlResult<RuleFieldState<T>, field>`: `{ state, props, set }` |
+| `injectRuleOperator<T>(ruleId?)` | `ControlResult<RuleOperatorState<T>, operator>` |
+| `injectRuleValue(ruleId?)` | `ControlResult<RuleValueState, JsonValue>` |
+| `injectRuleValueSource(ruleId?)` | `ControlResult<RuleValueSourceState, ValueSource>` |
+| `injectGroupCombinator<T>(groupId?)` | `ControlResult<GroupCombinatorState<T>, combinator>` |
+
+`ControlResult<S, V>` is `{ state: Signal<S>, props: Signal<…>, set(value: V) }`: `props` holds the
+part attributes, `disabled` (present or absent) and the value's `aria-invalid`, with no absent key.
+
+Read `injectQueryBuilder().model()` (and `engine()`) in a `computed`, an `effect` or a handler,
+never in the constructor or a field initializer of a component inside the root: the root's
+`queryBuilderRoot` input is not set yet while its content is created, and reading it throws
+(Angular's NG0950).
+
+```ts title="value-input.ts"
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { injectRuleValue, QUERY_BUILDER } from "@fragiola/query-builder-angular";
+
+@Component({
+    selector: "value-input",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        @if (value.state().editor !== "none") {
+            <input queryBuilderValue aria-label="Value" [value]="value.state().value ?? ''"
+                (input)="value.set($any($event.target).value)" />
+        }
+    `,
+})
+export class ValueInput {
+    protected readonly value = injectRuleValue();
+}
+```
+
+Reading the query for an output (a SQL preview, a saved document) is a subscription of yours: in
+an `effect` on `model()`, `model.subscribe` into a `signal` of `model.get("query")`, returned to
+`onCleanup` ([performance](/docs/concepts/performance#read-the-query-by-identity)).
+
+## Types
+
+Every type of the core comes with the package. Its own:
+
+| type | what it is |
+| --- | --- |
+| `RootState` | `[queryBuilderRoot]`'s state |
+| `GroupState`, `InjectGroupResult` | `[queryBuilderGroup]`'s state, and what `injectGroup` gives |
+| `RulesState` | `[queryBuilderRules]`' state |
+| `QueryBuilderChild`, `QueryBuilderChildContext` | a child, and the context of the `*queryBuilderChild` template |
+| `RuleState`, `InjectRuleResult` | `[queryBuilderRule]`'s state, and what `injectRule` gives |
+| `HandleState` | `[queryBuilderHandle]`'s state |
+| `NotState` | `[queryBuilderNot]`'s state |
+| `GroupCombinatorState` | `[queryBuilderCombinator]`'s and `injectGroupCombinator`'s state |
+| `RuleFieldState`, `RuleOperatorState`, `RuleValueState`, `RuleValueSourceState` | the controls' state |
+| `ControlResult` | what a control's injection function gives |
+| `InjectQueryBuilderResult` | what `injectQueryBuilder` gives |
+| `NodeIdInput` | a node id as an injection function takes it: a value or a getter |
+| `QueryBuilderContext`, `QueryBuilderInstance` | the root's context (its model, engine and store) as the parts read it: not an app's API |
+| `DropIndicatorState`, `DropIndicatorContext` | `*queryBuilderDropIndicator`'s state and template context, from `@fragiola/query-builder-angular/drag-and-drop` |
+
+The subpaths are the React package's and the core's: `/drag-and-drop` (`dragAndDrop()`,
+`DropIndicator`), `/format/sql`, `/format/mongodb`, `/format/jsonlogic`, `/format/cel`,
+`/parse/sql`, `/parse/jsonlogic`, `/parse/mongodb` and `/command-descriptions`, each re-exporting
+the core's ([Installation](/docs/getting-started/installation)). The package also has an
+`/internal` entry, what its entries share: not an app's API.

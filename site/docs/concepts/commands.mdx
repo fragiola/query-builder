@@ -136,6 +136,36 @@ const check = computed(() => model.check("group.add", { groupId: props.groupId }
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="add-group.ts"
+@Component({
+    selector: "add-group",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <button type="button" [disabled]="!check().ok" [attr.title]="reason()" (click)="add()">Group</button>
+    `,
+})
+export class AddGroup {
+    readonly groupId = input.required<string>();
+    private readonly qb = injectQueryBuilder();
+    // asked again when the input (or the model) changes; the query itself is no reactive state
+    protected readonly check = computed(() =>
+        this.qb.model().check("group.add", { groupId: this.groupId() }),
+    );
+    protected readonly reason = computed(() => {
+        const check = this.check();
+        return check.ok ? null : check.error.message;
+    });
+
+    protected add() {
+        this.qb.model().run("group.add", { groupId: this.groupId() });
+    }
+}
+```
+
+</Framework>
+
 A dry run never asks your `createId` for an id, so a question never consumes one. The
 [disabled and muted](/examples/disabled-and-muted) example asks `model.can` before offering to
 unlock or unmute a node under a locked group.

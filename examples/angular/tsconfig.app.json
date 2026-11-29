@@ -1,0 +1,16 @@
+{
+    // the app's compilation (@analogjs/vite-plugin-angular emits through it: no `noEmit`)
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": false
+    },
+    "include": [
+        "src/**/*.ts",
+        "../../packages/angular/src/**/*.ts",
+        "../../packages/angular/internal/**/*.ts",
+        "../../packages/angular/drag-and-drop/**/*.ts",
+        "../../packages/angular/command-descriptions/**/*.ts",
+        "../../packages/angular/format/**/*.ts",
+        "../../packages/angular/parse/**/*.ts"
+    ]
+}

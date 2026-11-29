@@ -1,12 +1,13 @@
 ---
 title: Installation
-description: Install the React or the Vue package, which brings the core and re-exports it, and import each format, parser and feature from its own entry.
+description: Install the React, the Vue or the Angular package, which brings the core and re-exports it, and import each format, parser and feature from its own entry.
 ---
 
-An app installs one package: `@fragiola/query-builder-react` for React, or
-`@fragiola/query-builder-vue` for Vue. Each depends on the core `@fragiola/query-builder` (at the
-exact same version) and re-exports all of it: the `QueryBuilder.*` primitives, the part hooks (the
-composables in Vue), the model and every core type come from the same import.
+An app installs one package: `@fragiola/query-builder-react` for React,
+`@fragiola/query-builder-vue` for Vue, or `@fragiola/query-builder-angular` for Angular. Each
+depends on the core `@fragiola/query-builder` (at the exact same version) and re-exports all of it:
+the `QueryBuilder.*` primitives (Angular's directives), the part hooks (the composables in Vue, the
+injection functions in Angular), the model and every core type come from the same import.
 
 ## Install the package
 
@@ -61,9 +62,38 @@ functions: no compiler option and no plugin to register.
 
 </Framework>
 
+<Framework name="angular">
+
+<Tabs items={["pnpm", "npm", "yarn"]}>
+    <Tab value="pnpm">
+        ```sh
+        pnpm add @fragiola/query-builder-angular
+        ```
+    </Tab>
+    <Tab value="npm">
+        ```sh
+        npm install @fragiola/query-builder-angular
+        ```
+    </Tab>
+    <Tab value="yarn">
+        ```sh
+        yarn add @fragiola/query-builder-angular
+        ```
+    </Tab>
+</Tabs>
+
+`@angular/core` (`^22`) is a peer dependency: your app provides it. The package has no other
+runtime dependency, and ships the Angular Package Format (partially compiled ES modules, with their
+type declarations). It is zoneless: it needs no zone.js, and renders a change of the query before
+the next task (one render per root and task), so an app bootstrapped with
+`provideZonelessChangeDetection()` (Angular 22's default) sees a key press's result at once.
+
+</Framework>
+
 ## Import the parts
 
-The primitives are one namespace, `QueryBuilder`; the hooks (composables in Vue), the model and
+The primitives are one namespace, `QueryBuilder` (in Angular, one directive per part, listed by
+`QUERY_BUILDER`); the hooks (composables in Vue, injection functions in Angular), the model and
 every core type are named exports of the same package:
 
 <Framework name="react">
@@ -99,13 +129,34 @@ In a template the parts are written with their namespace, `<QueryBuilder.Root>`,
 
 </Framework>
 
+<Framework name="angular">
+
+```ts
+import {
+    createQueryBuilderModel,
+    injectQueryBuilder,
+    injectRuleValue,
+    QUERY_BUILDER,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-angular";
+```
+
+The parts are standalone attribute directives you put on your own elements
+(`[queryBuilderRoot]`, `[queryBuilderGroup]`, `[queryBuilderRules]`, …): `QUERY_BUILDER` lists
+them all, for a component's `imports`. The hooks are injection functions (`injectRuleValue()`,
+`injectQueryBuilder()`), and each control is also a directive (`[queryBuilderField]`, …)
+([Angular directives](/docs/api/angular)).
+
+</Framework>
+
 ## Import a format or a feature from its entry
 
 What not every query builder needs lives on its own entry, so an app that never writes SQL never
-ships the SQL formatter. Each entry of the React and the Vue package re-exports the core's entry of
-the same name (`@fragiola/query-builder/format/sql`, …), and `/drag-and-drop` adds the
-`DropIndicator` primitive. The table names the React entries; the Vue ones are the same paths of
-`@fragiola/query-builder-vue` (`@fragiola/query-builder-vue/format/sql`, …):
+ships the SQL formatter. Each entry of the React, the Vue and the Angular package re-exports the
+core's entry of the same name (`@fragiola/query-builder/format/sql`, …), and `/drag-and-drop` adds
+the `DropIndicator` primitive. The table names the React entries; the Vue and the Angular ones are
+the same paths of their package (`@fragiola/query-builder-vue/format/sql`,
+`@fragiola/query-builder-angular/format/sql`, …):
 
 | entry | exports |
 | --- | --- |
@@ -147,6 +198,22 @@ const FEATURES = [dragAndDrop()];
 
 </Framework>
 
+<Framework name="angular">
+
+```ts
+import {
+    DropIndicator,
+    dragAndDrop,
+} from "@fragiola/query-builder-angular/drag-and-drop";
+import { formatSql } from "@fragiola/query-builder-angular/format/sql";
+
+const FEATURES = [dragAndDrop()];
+```
+
+`DropIndicator` is the `*queryBuilderDropIndicator` directive: add it to a component's `imports`.
+
+</Framework>
+
 [Formatting and parsing](/docs/guides/formatting-and-parsing) and
 [Drag and drop](/docs/guides/drag-and-drop) show each one at work.
 
@@ -164,9 +231,10 @@ import { createQueryBuilderModel } from "@fragiola/query-builder";
 import { formatSql } from "@fragiola/query-builder/format/sql";
 ```
 
-An app never needs it: it comes with the React or the Vue package. The framework-neutral snippets
-of these docs (the model, the commands, the formats) import from the core; in an app, the same
-names come from `@fragiola/query-builder-react` or `@fragiola/query-builder-vue`.
+An app never needs it: it comes with the React, the Vue or the Angular package. The
+framework-neutral snippets of these docs (the model, the commands, the formats) import from the
+core; in an app, the same names come from `@fragiola/query-builder-react`,
+`@fragiola/query-builder-vue` or `@fragiola/query-builder-angular`.
 
 ## What each entry costs
 
@@ -178,7 +246,8 @@ nothing until it is imported:
 | core root (`@fragiola/query-builder`) | 7 KB |
 | React root (`@fragiola/query-builder-react`) | 4 KB |
 | Vue root (`@fragiola/query-builder-vue`) | 5 KB |
-| `/drag-and-drop` | 2.5 KB, plus 1 KB for the React or the Vue part |
+| Angular root (`@fragiola/query-builder-angular`) | 7 KB |
+| `/drag-and-drop` | 2.5 KB, plus 1 KB for the React, the Vue or the Angular part |
 | `/format/sql` | 2 KB |
 | `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | 1.5 KB each |
 | `/parse/sql` | 4 KB |

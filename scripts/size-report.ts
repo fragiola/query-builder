@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
-import { builtFiles, chunksOf } from "./built-files.ts";
+import { builtFiles, chunksOf, siblingEntriesOf } from "./built-files.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -52,13 +52,20 @@ export async function loadMinify(): Promise<Minify> {
     return (filename, code) => minifySync(filename, code).code;
 }
 
-/** An entry and every chunk it imports, transitively, as absolute paths (the entry first). */
+/**
+ * An entry and every chunk it imports, transitively, as absolute paths (the entry first): an
+ * ng-packagr bundle's sibling entries (`siblingEntriesOf`) count as its chunks.
+ */
 export function closureOf(entry: string): string[] {
     const seen: string[] = [];
     const visit = (file: string) => {
         if (seen.includes(file) || !existsSync(file)) return;
         seen.push(file);
-        for (const chunk of chunksOf(readFileSync(file, "utf8"))) {
+        const source = readFileSync(file, "utf8");
+        for (const chunk of [
+            ...chunksOf(source),
+            ...(file.endsWith(".mjs") ? siblingEntriesOf(source) : []),
+        ]) {
             visit(join(dirname(file), chunk));
         }
     };

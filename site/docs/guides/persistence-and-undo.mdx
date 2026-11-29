@@ -161,6 +161,56 @@ function reset() {
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="saved-query.ts"
+import { ChangeDetectionStrategy, Component, effect, signal } from "@angular/core";
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QUERY_BUILDER,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-angular";
+import { forgetQuery, persistQuery, restoreQuery } from "./persist";
+
+const KEY = "my-app:query";
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const EMPTY: QueryDocumentJson = {
+    version: 1,
+    query: { type: "group", combinator: "and", rules: [] },
+};
+
+const create = (json: QueryDocumentJson) => createQueryBuilderModel(json, { fields: FIELDS });
+
+@Component({
+    selector: "saved-query",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <div [queryBuilderRoot]="model()">
+            <button type="button" (click)="reset()">Reset</button>
+            <!-- your [queryBuilderGroup] and its rules -->
+        </div>
+    `,
+})
+export class SavedQuery {
+    // a signal of the model: a reset replaces it, and every part reads the new one in place
+    protected readonly model = signal(create(restoreQuery(KEY) ?? EMPTY));
+
+    constructor() {
+        // every commit of this model is saved; a new model is saved from then on
+        effect((onCleanup) => onCleanup(persistQuery(KEY, this.model())));
+    }
+
+    protected reset() {
+        forgetQuery(KEY);
+        this.model.set(create(EMPTY));
+    }
+}
+```
+
+</Framework>
+
 A loaded document keeps its ids, so the nodes of the new model are the same nodes: an app that
 remembers a node by id (the focus, a selection of its own) finds it again.
 
@@ -279,7 +329,7 @@ export class UndoHistory {
 ```
 
 The app renders the history's model, read with `useSyncExternalStore` (in Vue, a `shallowRef` of
-the snapshot that `history.subscribe` keeps current); only the components that read the snapshot
+the snapshot that `history.subscribe` keeps current; in Angular, a `signal` of it); only the components that read the snapshot
 (the buttons, a list of steps) render again on a commit. `undo.ts` imports the core's types; in an
 app, the same names come from the adapter:
 
@@ -364,6 +414,55 @@ const model = computed(() => snapshot.value.model);
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="undoable-query.ts"
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "@angular/core";
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QUERY_BUILDER,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-angular";
+import { QUERY } from "./query";
+import { UndoHistory } from "./undo";
+
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const create = (document: QueryDocumentJson) => createQueryBuilderModel(document, { fields: FIELDS });
+
+@Component({
+    selector: "undoable-query",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <div [queryBuilderRoot]="snapshot().model">
+            <div>
+                <button type="button" [disabled]="!snapshot().canUndo" (click)="history.undo()">Undo</button>
+                <button type="button" [disabled]="!snapshot().canRedo" (click)="history.redo()">Redo</button>
+            </div>
+            <!-- your [queryBuilderGroup] and its rules -->
+        </div>
+    `,
+})
+export class UndoableQuery {
+    // created with the component: its first model is the app's starting document
+    protected readonly history = new UndoHistory(create(QUERY), create);
+    protected readonly snapshot = signal(this.history.getSnapshot());
+
+    constructor() {
+        inject(DestroyRef).onDestroy(
+            this.history.subscribe(() => this.snapshot.set(this.history.getSnapshot())),
+        );
+    }
+}
+```
+
+In Angular nothing mounts again on an undo: the root reads the history's new model in place, and
+every control whose node is still there keeps its element and the focus. Only when the focused
+control went away (an undone rule) does the focus need a place of yours, as the example does.
+
+</Framework>
+
 The nodes of the model an undo creates keep their ids, so the app can put the focus back on the
 control that had it: the example below notes the focused control's node id and `aria-label`
 before the undo, and focuses the same one in the new model. It also takes Ctrl+Z, Ctrl+Shift+Z
@@ -375,5 +474,5 @@ edit around the model.
 ## Persistence and undo together
 
 Both listen to the model. Save from the history's model (`persistQuery(KEY, model)` in an effect
-on the model the snapshot gives, a `watch` in Vue), and an undo is saved like any other change: the new model is
+on the model the snapshot gives, a `watch` in Vue, an `effect` in Angular), and an undo is saved like any other change: the new model is
 saved on its first commit, or save it at once from the history's `subscribe`.

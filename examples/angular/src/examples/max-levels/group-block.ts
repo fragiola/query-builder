@@ -14,6 +14,7 @@ import { Badge } from "#/components/atoms/badge";
 import { Button } from "#/components/atoms/clickable";
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import { AddGroup } from "./add-group";
+import { EmptyState } from "./empty-state";
 import { MAX_LEVELS } from "./levels";
 import { RuleRow } from "./rule-row";
 import * as styles from "./styles";
@@ -30,6 +31,7 @@ import * as styles from "./styles";
         LucidePlus,
         LucideX,
         RuleRow,
+        EmptyState,
     ],
     template: `
         @let state = group.state();
@@ -62,6 +64,9 @@ import * as styles from "./styles";
                         <rule-row [nodeId]="child.id" />
                     }
                 </div>
+            </div>
+            <div *queryBuilderEmpty [class]="root() ? styles.emptyState : styles.emptyNested">
+                <empty-state />
             </div>
         </div>
     `,

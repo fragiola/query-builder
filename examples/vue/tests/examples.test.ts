@@ -38,6 +38,7 @@ const SITE_FILES = [/\.generated\.ts$/, /\.md$/, /\.css$/];
 const KIT_FILES = [
     "announce.ts",
     "fields.ts",
+    "focus.ts",
     "persist.ts",
     "queries.ts",
     "undo.ts",

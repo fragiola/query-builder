@@ -1,7 +1,8 @@
 // The part attributes (D9): what every element of a query builder carries, computed from the state
 // alone (a server render and the first render before an engine have them), so every adapter spreads
 // the same record. `data-query-builder-part` on every element, `data-query-builder-path` and
-// `data-node-id` on the nodes, boolean state present (`""`) or absent, and the roles of D8.
+// `data-node-id` on the nodes (and on a group's `empty` state, Epic #26), boolean state present
+// (`""`) or absent, and the roles of D8 (`empty` has none: it is beside the list, never in it).
 import type { ModelCore } from "../commands/define";
 import { flagged } from "../commands/rules";
 import type { QueryNode } from "../document/query-types";
@@ -13,6 +14,7 @@ export type PartName =
     | "root"
     | "group"
     | "rules"
+    | "empty"
     | "item"
     | "rule"
     | "handle"
@@ -53,7 +55,10 @@ const ROLES: Partial<Record<PartName, string>> = {
     item: "listitem",
 };
 
-/** A part's attributes, for a node's parts given its id (`root` and `drop-indicator` take none). */
+/**
+ * A part's attributes, for a node's parts given its id (`root` and `drop-indicator` take none;
+ * `empty` takes its group's).
+ */
 export function partAttributes(
     core: ModelCore,
     caches: Caches,
@@ -71,6 +76,9 @@ export function partAttributes(
                 part === "rules" || part === "item"
                     ? undefined
                     : flag(flagged(core, nodeId, "disabled")),
+            ...(part === "empty" && {
+                "data-query-builder-path": pathOf(core, nodeId),
+            }),
             ...(isNode && {
                 "data-query-builder-path": pathOf(core, nodeId),
                 "data-muted": flag(flagged(core, nodeId, "muted")),

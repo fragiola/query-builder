@@ -49,10 +49,9 @@ describe("formatJsonLogic", () => {
         });
     });
 
-    it("negates groups with !, and writes empty groups as their identity", () => {
-        expect(logic(group("or", [], { not: true })).logic).toEqual({
-            "!": false,
-        });
-        expect(logic(group("and", [])).logic).toBe(true);
+    it("negates groups with !", () => {
+        expect(
+            logic(group("or", [rule("age", "=", 1)], { not: true })).logic,
+        ).toEqual({ "!": { or: [{ "==": [{ var: "age" }, 1] }] } });
     });
 });

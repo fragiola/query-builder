@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import AddRule from "./add-rule.vue";
 import { CHECKED_FIELDS, CHECKED_QUERY, validateQuery } from "./data";
+import EmptyState from "./empty-state.vue";
 import GroupReasons from "./group-reasons.vue";
 import QueryStatus from "./query-status.vue";
 import RuleRow from "./rule-row.vue";
@@ -35,6 +36,9 @@ const model = createQueryBuilderModel(CHECKED_QUERY, {
             <QueryBuilder.Rules v-slot="{ child }" :class="styles.rules">
                 <RuleRow :node-id="child.id" />
             </QueryBuilder.Rules>
+            <QueryBuilder.Empty :class="styles.emptyState">
+                <EmptyState />
+            </QueryBuilder.Empty>
         </QueryBuilder.Group>
     </QueryBuilder.Root>
 </template>

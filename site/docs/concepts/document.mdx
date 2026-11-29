@@ -89,8 +89,14 @@ A rule's `value` is any JSON value, shaped by its operator:
 | `in`, `notIn` | an array: `["pro", "team"]` |
 | any other | one value: `"Ad"`, `18`, `true` |
 
-A multi-value operator always holds an array, never a joined string such as `"18,65"`: a value of
-the wrong shape is refused by `rule.set-value` (`invalid_payload`).
+A multi-value operator holds an array. A joined string such as `"18,65"` (as older documents and
+other tools store it) is read as the list it means: the model splits it on commas, trims each part
+and types it by the field's datatype, at load and in `rule.set-value`, `rule.add` and
+`rule.set-operator`, so `"18,65"` on a number field is `[18, 65]` (and `get("query-json")` gives the
+array back). A `between` takes it only as exactly two non-empty bounds: `"18"`, `"1,2,3"` or
+`"18 and 65"` stay as given, refused by `rule.set-value` (`invalid_payload`) and invalid in a loaded
+document (`invalid-value`). The separator is a comma only: a text bound that holds a comma is
+stored as an array. The formatters read a raw document's joined strings the same way.
 
 `valueSource` says where the value comes from: `"value"` (the default) or `"field"`, where
 `value` is the name of another field (`price < listPrice`). A field allows the `field` source

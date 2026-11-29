@@ -16,6 +16,7 @@ a header with buttons, branch lines, a collapsed state, a different look for the
 | `QueryBuilder.Root` | `div` | owns the engine of its `model`; holds everything else |
 | `QueryBuilder.Group` | `div`, `role="group"` | a group (default: the root group), its header and its `Rules` |
 | `QueryBuilder.Rules` | `div`, `role="list"` | a group's children, each in an item `div`, `role="listitem"` |
+| `QueryBuilder.Empty` | `div` | a group's empty state, beside its `Rules`: your content while it has no children |
 | `QueryBuilder.Rule` | `div` | a rule, holding its handle and your controls |
 | `QueryBuilder.Handle` | `button` | a node's handle: the roving focus and the drag handle |
 | `QueryBuilder.Combinator` | `button` | switches the group to the next combinator |

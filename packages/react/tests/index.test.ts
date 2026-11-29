@@ -27,6 +27,7 @@ const OWN = [
 ];
 const PRIMITIVES = [
     "Combinator",
+    "Empty",
     "Group",
     "Handle",
     "Not",

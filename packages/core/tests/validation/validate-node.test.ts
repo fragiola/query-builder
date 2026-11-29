@@ -65,7 +65,7 @@ describe("validation as data (D4)", () => {
                             id: "c",
                             field: "age",
                             operator: "between",
-                            value: "1,2",
+                            value: "1,2,3",
                         },
                     ],
                 },

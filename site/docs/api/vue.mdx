@@ -65,6 +65,7 @@ above), plus `as`; each part that renders an element accepts the `render` slot.
 | `QueryBuilder.Root` | `model`, `features`, `as` | `default` (`RootState`), `render` | `announce` |
 | `QueryBuilder.Group` | `node-id`, `as` | `default` (`GroupState`), `render` | |
 | `QueryBuilder.Rules` | `node-id`, `item`, `as` | `default` (`{ child }`), `render` (`RulesState`) | |
+| `QueryBuilder.Empty` | `node-id`, `as` | `default` (`EmptyState`), `render` | |
 | `QueryBuilder.Rule` | `node-id`, `as` | `default` (`RuleState`), `render` | |
 | `QueryBuilder.Handle` | `node-id`, `as` | `default` (`HandleState`), `render` | |
 | `QueryBuilder.Combinator` | `node-id`, `as` | `default` (`GroupCombinatorState`), `render` | |
@@ -146,6 +147,7 @@ Every type of the core comes with the package. Its own:
 | `RootProps`, `RootSlots`, `RootEmits`, `RootState` | `QueryBuilder.Root`'s props, slots, events and state |
 | `GroupProps`, `GroupSlots`, `GroupState` | `QueryBuilder.Group`'s |
 | `RulesProps`, `RulesSlots`, `RulesState`, `ItemState`, `QueryBuilderChild` | `QueryBuilder.Rules`', its items' state and its slot's child |
+| `EmptyProps`, `EmptySlots`, `EmptyState` | `QueryBuilder.Empty`'s: a group's empty state, its default slot rendered only while the group has no children |
 | `RuleProps`, `RuleSlots`, `RuleState` | `QueryBuilder.Rule`'s |
 | `HandleProps`, `HandleSlots`, `HandleState` | `QueryBuilder.Handle`'s |
 | `CombinatorProps`, `CombinatorSlots`, `GroupCombinatorState` | `QueryBuilder.Combinator`'s (the state is `useGroupCombinator`'s) |

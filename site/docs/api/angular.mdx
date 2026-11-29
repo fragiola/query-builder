@@ -73,6 +73,7 @@ node where it is declared).
 | `[queryBuilderRules]` | a group's list | `queryBuilderRules` (the group id) | | `queryBuilderRules`, `RulesState` |
 | `*queryBuilderChild` | a template inside `[queryBuilderRules]` | `let child` (`QueryBuilderChildContext`) | | |
 | `[queryBuilderItem]` | the child template's element | `queryBuilderItem` (the child, required) | | |
+| `*queryBuilderEmpty` | a template beside `[queryBuilderRules]`, never inside it: its element exists only while the group has no children | `queryBuilderEmpty` (the group id; default the enclosing group, else the root group), `let empty` (`EmptyContext`) | | |
 | `[queryBuilderRule]` | a rule's element | `queryBuilderRule` (the rule id; default the enclosing item's) | | `queryBuilderRule`, `RuleState` |
 | `[queryBuilderHandle]` | your `button` (it sets `type="button"`) | `queryBuilderHandle` (the node id) | | `queryBuilderHandle`, `HandleState` |
 | `[queryBuilderCombinator]` | your `button`: a press switches to the next combinator | `queryBuilderCombinator` (the group id) | | `queryBuilderCombinator`, `GroupCombinatorState` |
@@ -84,7 +85,7 @@ node where it is declared).
 | `*queryBuilderDropIndicator` | a template inside a rule or a group (`/drag-and-drop`) | `queryBuilderDropIndicator` (the node id), `let drop` (`DropIndicatorContext`) | | |
 
 The directive classes are `QueryBuilderRoot`, `QueryBuilderGroup`, `QueryBuilderRules`,
-`QueryBuilderChildTemplate`, `QueryBuilderItem`, `QueryBuilderRule`, `QueryBuilderHandle`,
+`QueryBuilderChildTemplate`, `QueryBuilderItem`, `QueryBuilderEmpty`, `QueryBuilderRule`, `QueryBuilderHandle`,
 `QueryBuilderCombinator`, `QueryBuilderNot`, `QueryBuilderField`, `QueryBuilderOperator`,
 `QueryBuilderValue`, `QueryBuilderValueSource` and `DropIndicator`. A control directive keeps the
 part's attributes and `disabled` (the value's adds `aria-invalid`) on your element; how the element
@@ -193,6 +194,7 @@ Every type of the core comes with the package. Its own:
 | `GroupState`, `InjectGroupResult` | `[queryBuilderGroup]`'s state, and what `injectGroup` gives |
 | `RulesState` | `[queryBuilderRules]`' state |
 | `QueryBuilderChild`, `QueryBuilderChildContext` | a child, and the context of the `*queryBuilderChild` template |
+| `EmptyState`, `EmptyContext` | `*queryBuilderEmpty`'s state (the group) and template context |
 | `RuleState`, `InjectRuleResult` | `[queryBuilderRule]`'s state, and what `injectRule` gives |
 | `HandleState` | `[queryBuilderHandle]`'s state |
 | `NotState` | `[queryBuilderNot]`'s state |

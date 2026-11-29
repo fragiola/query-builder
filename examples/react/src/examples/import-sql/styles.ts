@@ -55,3 +55,15 @@ export const list = "list-inside list-disc";
 
 export const excerpt =
     "rounded-sm bg-palette-soft px-1 font-mono text-palette-contrast";
+
+/** The empty state (`QueryBuilder.Empty`, while the root has no rules): a message, the add actions. */
+export const emptyState =
+    "flex flex-col items-start gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) p-4";
+
+/** A nested group's empty state: compact, on one line. */
+export const emptyNested =
+    "flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) px-3 py-1.5";
+
+export const emptyText = "m-0";
+
+export const emptyActions = "flex flex-wrap gap-2";

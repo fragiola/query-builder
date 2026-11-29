@@ -1,5 +1,8 @@
 // What every parser shares (D6): the nodes it builds (no ids: the model makes them at load) and its
-// result, a document or the issues that stopped it. Imports only types from the root.
+// result, a document or the issues that stopped it. A match-all (SQL `1 = 1`, MongoDB `{}`,
+// JsonLogic `true`) is an empty group, no condition: the whole query at the root, left out inside a
+// group, as the formatters leave an empty group out. A constant false (its negation) has no
+// document form: an issue. Imports only types from the root.
 import type {
     QueryDocumentJson,
     QueryNodeJson,
@@ -39,7 +42,11 @@ export const ruleOf = (
     ...(valueSource === "field" && { valueSource }),
 });
 
-/** A group, `not` written only when true. */
+/** Whether a node is no condition: a group with no rules (a match-all). */
+export const isEmpty = (node: ParsedNode) =>
+    node.type === "group" && node.rules.length === 0;
+
+/** A group, `not` written only when true; a child that is no condition is left out. */
 export const groupOf = (
     combinator: string,
     rules: ParsedNode[],
@@ -48,8 +55,11 @@ export const groupOf = (
     type: "group",
     combinator,
     ...(not && { not }),
-    rules,
+    rules: rules.filter((rule) => !isEmpty(rule)),
 });
+
+/** The issue of a constant false (a negated match-all): no document holds one. */
+export const CONSTANT_FALSE = "a constant false has no query form";
 
 /** The operators that negate each other, in pairs. */
 const OPPOSITES =
@@ -59,9 +69,11 @@ const OPPOSITES =
 
 /**
  * A negated node: a group's `not` flipped; a rule with an opposite operator takes it (`in` is
- * `notIn`, `=` is `!=`); another rule goes in a negated group of its own.
+ * `notIn`, `=` is `!=`); another rule goes in a negated group of its own. A negated match-all is a
+ * constant false: an issue `where` the negation is.
  */
-export function negated(node: ParsedNode): ParsedNode {
+export function negated(node: ParsedNode, where: number | string): ParsedNode {
+    if (isEmpty(node)) throw new ParseStop(CONSTANT_FALSE, where);
     if (node.type === "group")
         return groupOf(node.combinator, [...node.rules], !node.not);
     const at = OPPOSITES.indexOf(node.operator);

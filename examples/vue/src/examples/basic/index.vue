@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import { SIMPLE } from "../_kit/queries";
 import AddRule from "./add-rule.vue";
+import EmptyState from "./empty-state.vue";
 import { BASIC_FIELDS } from "./fields";
 import RuleRow from "./rule-row.vue";
 import * as styles from "./styles";
@@ -28,6 +29,9 @@ const model = createQueryBuilderModel(SIMPLE, { fields: BASIC_FIELDS });
             <QueryBuilder.Rules v-slot="{ child }" :class="styles.rules">
                 <RuleRow :node-id="child.id" />
             </QueryBuilder.Rules>
+            <QueryBuilder.Empty :class="styles.emptyState">
+                <EmptyState />
+            </QueryBuilder.Empty>
         </QueryBuilder.Group>
     </QueryBuilder.Root>
 </template>

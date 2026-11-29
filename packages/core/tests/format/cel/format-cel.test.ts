@@ -50,8 +50,6 @@ describe("formatCel", () => {
                 ]),
             ).cel,
         ).toBe("(age == 1 || age == 2) && age == 3");
-        expect(cel(group("and", [])).cel).toBe("true");
-        expect(cel(group("or", [])).cel).toBe("false");
     });
 
     it("escapes strings: quotes, backslashes and control characters", () => {

@@ -62,7 +62,8 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   disabled?, muted?, rules: (Rule | Group)[] }`; `Rule = { type: "rule", id, field, operator,
   value, valueSource?: "value" | "field", disabled?, muted? }`. `combinator` is one of the
   configured combinators (default `and`, `or`). Multi-value operators (`between`, `notBetween`,
-  `in`, `notIn`) hold an **array** value, never a joined string. Ids are explicit, generated at load
+  `in`, `notIn`) hold an **array** value; a joined string is read as its array (Epic #26, below).
+  Ids are explicit, generated at load
   when missing (injectable `createId`). The JSON Schema, `validateQuery(json)` (the issues, each with
   its JSON path), `QueryBuilderValidationError` (thrown by the model on an invalid document) and
   `get("query-json")` (a stable round trip).
@@ -112,7 +113,7 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   parent; after `rule.add`/`group.add` to the new node's handle. The engine emits announcements as
   data (`{ kind, nodeId, ... }`) for the app's live region; no text in the package.
 - **D9 Part attributes.** `data-query-builder-part` on every element (`root`, `group`, `rule`,
-  `rules`, `handle`, `combinator`, `field`, `operator`, `value`, `drop-indicator`, ...) and
+  `rules`, `empty`, `handle`, `combinator`, `field`, `operator`, `value`, `drop-indicator`, ...) and
   `data-query-builder-path` (`/0/2`) on nodes; boolean state present or absent (`data-disabled`,
   `data-muted`, `data-invalid`, `data-dragging`, `data-not`). They come from core helpers
   (`get("…-attributes-by")`, a record from the model), so every adapter is identical.
@@ -158,7 +159,8 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   text `""`, number `0`, boolean `false`, date `""`, select its first option (empty option groups
   skipped); two bounds and an empty list for the multi-value operators; `null` for null checks.
 - **Shapes are refused, contents are validated** (Issue #2): a value that does not fit its
-  operator's arity (a joined string for `between`) is an `invalid_payload`; whether it is a good
+  operator's arity (`"1 and 5"` for `between`, a number for `in`) is an `invalid_payload`; a joined
+  string is normalized first (below), so `"1,5"` is no longer refused; whether it is a good
   value is validation (D4): the core's reasons are the codes `unknown-field`, `unknown-operator`,
   `invalid-value`, `unknown-combinator`, then the app's reasons. A group's validation is its own
   (combinator, the app's `validator`), never its children's, so an edit revalidates the path only.
@@ -176,10 +178,11 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   found by `data-node-id`, timers and frames through its `defaultView`).
 - **Parts and roles** (Issue #3, D8, D9): `root`, `group` (`role="group"`), `rules` (`role="list"`),
   `item` (`role="listitem"`, wrapping each child, rule or group), `rule`, `handle`, the controls
-  `combinator`, `not`, `field`, `operator`, `value-source`, `value`, and `drop-indicator`. Every
-  part of a node carries `data-node-id`; `group` and `rule` carry `data-query-builder-path` (`/` for
-  the root, `/0/2`), `data-muted`, `data-invalid`, `data-not`; every part but `rules` and `item`
-  carries `data-disabled`. With `dragAndDrop()`: `data-dragging` on the dragged node's parts and
+  `combinator`, `not`, `field`, `operator`, `value-source`, `value`, `drop-indicator`, and `empty`
+  (Epic #26: a group's empty state, no role, beside `rules`). Every part of a node carries
+  `data-node-id`; `group`, `rule` and `empty` carry `data-query-builder-path` (`/` for the root,
+  `/0/2`; `empty` its group's), `group` and `rule` `data-muted`, `data-invalid`, `data-not`; every
+  part but `rules` and `item` carries `data-disabled`. With `dragAndDrop()`: `data-dragging` on the dragged node's parts and
   `data-drop-target` on the `rules` of the group a drop would land in.
 - **Keyboard move is drag and drop's** (Issue #3; Tree's `keyboard-drag` precedent): Space, the
   arrows, Enter and Escape on a handle move a node only with `dragAndDrop()` installed, so the root
@@ -202,12 +205,7 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   `unknown-combinator`); every parser returns `{ query, issues }` (`query` a document without ids,
   the model makes them; `null` with the issue that stopped it, `at` an offset or a JSON path). A
   number field's numeric strings are written as numbers; a `between`'s numeric bounds are sorted
-  unless `preserveOrder`; an empty group is its combinator's identity in every format: an empty
-  `and` is true (SQL `1 = 1`, MongoDB `{}`, JsonLogic and CEL `true`), an empty `or` is false (SQL
-  `1 = 0`, MongoDB `{ $nor: [{}] }`, the `$nor` of the match-all filter, JsonLogic and CEL `false`),
-  and a negated one is its group's negation (Epic #12 fixed SQL and MongoDB, which wrote an empty
-  `or` as match-all). SQL and
-  CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
+  unless `preserveOrder`. SQL and CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
   `$eq`/`$ne`/…, text operators as escaped regexes (`^…` and `…$` anchored), `between` as
   `$gte`+`$lte`, `notBetween` as `$or` of `$lt`/`$gt`, a negated group as `$nor` (never `$not`,
   which takes one field's operators), a field value source as `$expr`. JsonLogic: standard
@@ -216,9 +214,42 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   method calls for text, `in` lists, double-quoted strings with CEL's escapes; a field that is not a
   CEL identifier (dotted selections allowed) is skipped. Parsers read a negation of a single rule as
   its opposite operator (`NOT a = 1` is `a != 1`), and `NOT ( … )` as a negated group.
-- **Formats and parsers share code only among themselves** (Issue #4): `src/format/shared/walk.ts`
-  and `src/parse/shared/nodes.ts` are chunks of their entries; neither imports a root module at run
-  time.
+- **An empty group is no condition** (Epic #26, Issue #23; it replaces Epic #12's rule that an empty
+  group was its combinator's identity, an empty `or` false). A group with nothing to write (no
+  children, or every child muted or skipped) is left out of its parent in every format, negated or
+  not, whatever its combinator (`src/format/shared/walk.ts` drops it, so no formatter special-cases
+  it); when nothing is left at the root, the output is the format's match-all (SQL `1 = 1`, MongoDB
+  `{}`, JsonLogic and CEL `true`). An `in`/`notIn` rule with an empty list is the same case, an
+  unfinished rule: left out and reported `invalid-value`. No formatter writes a constant false. Why:
+  an empty builder is "no filter yet", and an unfinished `or` group inside an `and`, or a builder
+  switched to `or` before its first rule, matched nothing under the identity rule, emptying the
+  result. The parsers read each match-all back (`1 = 1`, `{}`, `true`: the empty query at the root,
+  left out inside a group, `src/parse/shared/nodes.ts`' `groupOf`); a constant false (`1 = 0`, a
+  `$nor` of `{}`, `false`, a negated match-all) has no document form and is an issue
+  (`a constant false has no query form`). Discarded: keeping the identity rule for `and` only (an
+  empty `or` would still be the odd case), and writing a negated empty group as false.
+- **Formats and parsers carry no model code** (Issue #4; Epic #26 reworded it from "share code
+  only among themselves"): `src/format/shared/walk.ts` and `src/parse/shared/nodes.ts` are chunks of
+  their entries; of the root's modules they import at run time only the pure
+  `src/document/split-values.ts` (a shared chunk with the root, no model code), which
+  `scripts/check-bundle.ts` enforces (`PURE`).
+- **A joined multi-value string is read as its list** (Epic #26, Issue #24; it answers the v1
+  report's open point "a document with a joined `between` string still loads; the rule is only
+  marked invalid"). A string value of an arity-2 or arity-`n` operator (`between` `"1,5"`, `in`
+  `"a, b ,c"`, as older documents and other tools store it) is split on commas, each part trimmed;
+  for `between` only when it gives exactly two non-empty bounds, for `in` non-empty items; else it
+  stays as given (invalid, `invalid-value`; refused by `rule.set-value`). The model types the parts
+  by the field's datatype (numeric strings on a `number` field become numbers; a `field` value
+  source keeps its names), at load (`loadQuery`'s `ruleValue`), in `rule.add`, `rule.set-value`
+  (so `dispatch`) and `rule.set-operator` (a value the new operator reads is kept). One pure module,
+  `src/document/split-values.ts` (`splitValues`, `typedValue`, and `builtInArity`, moved there from
+  `src/config/operators.ts` so the formatters share it), is imported by the model and by the
+  formatters' walk, which read raw documents the same way: a joined `between` formats like its
+  array. The order is kept (`"5,1"` is `[5, 1]`; sorting stays the formatters' `preserveOrder`
+  concern). `get("query-json")` of such a document is the normalized document, so its round trip
+  is the normalized form. The separator is a comma only: a text bound with a comma is stored as an
+  array. Discarded: refusing joined strings at load (it would break stored documents and tools that
+  write that form) and other separators.
 - **Focus and the tab stop** (the Epic's final review): the engine hears the model only while
   attached (`attach` subscribes and adds a middleware that notes where the focus is when a command
   starts, since an adapter may render before the commit is heard). After a commit it moves the focus
@@ -251,8 +282,9 @@ that shadows a core one), with the core's subpaths mirrored (`/drag-and-drop` ad
 - **Primitives** (`src/components/`): `Root` (owns the engine of its `model`, attaches it to its
   element, `features`, `onAnnounce`), `Group` (`role="group"`, default the root group), `Rules`
   (`role="list"`, a children function per child, each child in an item element, `role="listitem"`),
-  `Rule`, `Handle` (a `button`: the roving focus and the drag handle), `Combinator` (a `button`
-  that switches to the next combinator), `Not` (a toggle `button`, `aria-pressed`) and, on
+  `Empty` (Epic #26: its children only while its group has no children, beside `Rules`), `Rule`,
+  `Handle` (a `button`: the roving focus and the drag handle), `Combinator` (a `button` that
+  switches to the next combinator), `Not` (a toggle `button`, `aria-pressed`) and, on
   `/drag-and-drop`, `DropIndicator` (rendered only while a drag targets its node, `data-position`).
   Every primitive keeps the contract: `render` (element or function), forwarded props, handlers
   composed internal first, `className`/`style` functions of the state, `ref` as a prop, boolean
@@ -306,8 +338,9 @@ idioms (`../guidelines/components/primitives.md#in-vue-and-angular`), the core r
 (`tests/index.test.ts`) and its subpaths mirrored (`/drag-and-drop` adds `DropIndicator`).
 
 - **Primitives** (`src/components/`, `.ts` render functions, `definePrimitive` from Calendar):
-  `Root` (`model`, `features`, `@announce`), `Group`, `Rules`, `Rule`, `Handle`, `Combinator`,
-  `Not` and, on `/drag-and-drop`, `DropIndicator`, the same parts, roles and attributes as React's.
+  `Root` (`model`, `features`, `@announce`), `Group`, `Rules`, `Empty`, `Rule`, `Handle`,
+  `Combinator`, `Not` and, on `/drag-and-drop`, `DropIndicator`, the same parts, roles and
+  attributes as React's.
   The contract in Vue's terms (`tests/contract.test.ts`): `as` (a tag or a component) and the
   `#render="{ props, state, children }"` scoped slot replace `render`; plain `class`/`style` merged
   as Vue merges them (no function form: state looks go through `data-*` or the slot's `state`);
@@ -383,7 +416,8 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
   `[queryBuilderOperator]`, `[queryBuilderValue]`, `[queryBuilderValueSource]` (D10: the part's
   attributes and `disabled` on the app's element, `state()` and `set(value)` through `exportAs`).
   `*queryBuilderDropIndicator="let drop"` on `/drag-and-drop` is structural (its element exists only
-  while a drag targets its node). The contract in Angular's terms (`tests/contract.test.ts`): the
+  while a drag targets its node), and so is the empty state `*queryBuilderEmpty="let empty"` (Epic
+  #26: its element exists only while its group has no children, beside `[queryBuilderRules]`). The contract in Angular's terms (`tests/contract.test.ts`): the
   directive sits on the consumer's element (Angular's `render`), its classes and attributes kept,
   state through `exportAs` signals and `data-*`, a template reference the host element.
 - **Injection functions** (`src/lib/inject/`): `injectRuleField`, `injectRuleOperator`,
@@ -432,6 +466,29 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
 - **No absent attribute** (Vue's decision): the control `props` drop `undefined` entries; `disabled`
   is present or absent, `aria-invalid` `"true"`/`"false"`.
 
+### Decisions taken in Epic #26
+
+- **The empty state is a primitive with no text** (Issue #25; data-grid's `Empty` precedent,
+  `../guidelines/components/primitives.md#empty-states`): `QueryBuilder.Empty` (React, Vue),
+  `*queryBuilderEmpty` (Angular) render the app's content only while their group has no children.
+  Its node is the enclosing group, else the root, or `nodeId`; a rule's id shows nothing. It sits
+  beside `Rules`, never in its `role="list"`.
+- **Its attributes are a part of `part-attributes-by`**, `get("part-attributes-by", { part:
+  "empty", nodeId })`, not a new `empty-attributes-by` key: every other part reads its record the
+  same way, and the engine adds the features' state there. No `is("group-empty")` key: the part
+  reads `group-children-ids-by` (one subscription per group, the same as `Rules`), and keeps its
+  snapshot while the emptiness is the same, so a second child, a removal of one of two or an edit
+  renders it 0 times (`tests/empty.test.*` in each adapter).
+- **Angular's `*queryBuilderEmpty` is structural**, as `*queryBuilderDropIndicator`: the view
+  lives while the group stays empty (an attribute change, a lock, updates its element in place).
+- **The examples' empty state** (every example, the playground, and the sixteenth example
+  `empty-query`, which starts empty and shows each format's match-all): a message and "Add rule",
+  plus "Add group" at the root of the examples that render groups (the five root-only examples
+  offer what their header offers: a group they cannot render would be a broken row); a nested group
+  shows a compact line. Its buttons go away with it, so `_kit/focus.ts`'s `focusAdded` moves the
+  focus into the new node once it rendered: its handle (the engine already focused it, D8), else
+  its first control (most examples render no handles).
+
 ## Examples and the playground
 
 Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):
@@ -441,11 +498,13 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
   the query builder's shape tokens `--qb-*`: gap, indent, group padding, branch lines' width, style
   and elbow radius, handle size, drop indicator, combinator case), the embed protocol, the manifest
   and loader generator, and every Playwright spec (smoke in every theme with axe, themes on computed
-  styles, iframe and messages, `examples/<slug>.spec.ts`), run against each framework's embed.
+  styles, iframe and messages, the empty state of every example, `examples/<slug>.spec.ts`), run
+  against each framework's embed.
   `COMPLETE_FRAMEWORKS` is React, Vue and Angular.
-- `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the fifteen examples
+- `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the sixteen examples
   (`src/examples/<slug>/`, README), `_kit/` (the demo's fields and labels, its queries, the
-  announcements in words, the undo history, persistence: app policy as copyable code), Fragiola UI
+  announcements in words, the undo history, persistence, the focus after an add from an empty
+  state: app policy as copyable code), Fragiola UI
   vendored from the registry's default base (`scripts/vendor-fragiola.ts`, committed copies), and
   the contract tests (`tests/examples.test.ts`: copyable imports, the code panel's files, the kit;
   `tests/themes.test.ts`: tokens and no fixed colour). Dev port 5198.
@@ -502,7 +561,8 @@ behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<fra
 
 The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
 datatypes, validation, controls, composition, the primitive contract, keyboard and accessibility,
-performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo), the
+performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo, the
+empty state), the
 React primitives and hooks, the Vue primitives and composables (`api/vue.mdx`), the Angular
 directives and injection functions (`api/angular.mdx`; every page with framework code has a
 `<Framework name="react">`, a `<Framework name="vue">` and a `<Framework name="angular">` variant),
@@ -635,7 +695,8 @@ the guidelines; its tests and issues describe behaviour that our own tests repro
 - **Left behind on purpose:** immer and Redux (a plain immutable model and a command bus instead),
   the styled UI and its many component packages (headless parts instead), every formatter in the
   root entry and its 28 formats (four formatters and three parsers, each on its own subpath),
-  joined-string values for multi-value operators (arrays), text and translations, the
+  joined-string values as the stored form for multi-value operators (arrays: a joined string is
+  read, Epic #26, never written), text and translations, the
   independent-combinators form, and its drag-and-drop dependency (`react-dnd`; Pointer Events
   instead).
 

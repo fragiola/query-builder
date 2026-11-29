@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { bundleProblems, SUBPATHS } from "../../scripts/check-bundle.ts";
+import { bundleProblems, PURE, SUBPATHS } from "../../scripts/check-bundle.ts";
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -88,6 +88,44 @@ describe("the bundle guard", () => {
             "index.js carries src/format/sql/format-sql.ts",
             "index.js carries src/features/drag-and-drop/drag-session.ts",
             "index.js carries src/parse/shared/tokens.ts",
+        ]);
+    });
+
+    it("passes a formatter that carries a pure root module, and fails one that carries model code", () => {
+        expect(PURE).toEqual(["src/document/split-values.ts"]);
+        expect(
+            SUBPATHS.filter((subpath) => subpath.pure).map(
+                (subpath) => subpath.entry,
+            ),
+        ).toEqual(
+            SUBPATHS.map((subpath) => subpath.entry).filter((entry) =>
+                /^(format|parse)-/.test(entry),
+            ),
+        );
+        const dir = built({
+            "index.js": { imports: ["split.js"], sources: ["src/index.ts"] },
+            "split.js": { sources: ["src/document/split-values.ts"] },
+            "format-sql.js": {
+                imports: ["split.js"],
+                sources: [
+                    "src/format/sql/index.ts",
+                    "src/format/shared/walk.ts",
+                ],
+            },
+            "parse-sql.js": {
+                imports: ["model.js"],
+                sources: ["src/parse/sql/index.ts"],
+            },
+            "model.js": {
+                sources: [
+                    "src/commands/values.ts",
+                    "src/model/query-builder-model.ts",
+                ],
+            },
+        });
+        expect(bundleProblems(dir)).toEqual([
+            "parse-sql.js carries src/commands/values.ts",
+            "parse-sql.js carries src/model/query-builder-model.ts",
         ]);
     });
 

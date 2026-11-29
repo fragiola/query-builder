@@ -17,6 +17,7 @@ import { Clickable } from "#/components/atoms/clickable";
 import { Textarea } from "#/components/atoms/fields";
 import { Field } from "#/components/ui/field";
 import { COMBINATOR_LABELS, FIELDS } from "../_kit/fields";
+import { focusAdded } from "../_kit/focus";
 import { SIMPLE } from "../_kit/queries";
 import { FieldSelect, OperatorSelect, ValueEditor } from "./controls";
 import * as styles from "./styles";
@@ -233,6 +234,11 @@ function GroupBlock({ nodeId }: { nodeId?: string }) {
             <QueryBuilder.Rules className={styles.rules} item={ITEM}>
                 {renderChild}
             </QueryBuilder.Rules>
+            <QueryBuilder.Empty
+                className={root ? styles.emptyState : styles.emptyNested}
+            >
+                <EmptyState groupId={state.nodeId} root={root} />
+            </QueryBuilder.Empty>
         </QueryBuilder.Group>
     );
 }
@@ -254,5 +260,49 @@ function RuleRow({ nodeId }: { nodeId: string }) {
                 <X aria-hidden />
             </Clickable.Button>
         </QueryBuilder.Rule>
+    );
+}
+
+/**
+ * A group's empty state, inside `QueryBuilder.Empty` (shown only while the group has no
+ * children): a message and the add actions. Its buttons go away with it, so the focus moves into
+ * what they add (`focusAdded`: the new node's handle, else its first control).
+ */
+function EmptyState({ groupId, root }: { groupId: string; root: boolean }) {
+    const { model } = useQueryBuilder();
+    const add = (command: "rule.add" | "group.add", from: HTMLElement) => {
+        const result = model.run(command, { groupId });
+        if (result.ok) focusAdded(from, result.value.id);
+    };
+    return (
+        <>
+            <p className={styles.emptyText}>
+                {root
+                    ? "No rules yet: add a rule or a group to start the query."
+                    : "No rules in this group yet."}
+            </p>
+            <div className={styles.emptyActions}>
+                <Clickable.Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(event) => add("rule.add", event.currentTarget)}
+                >
+                    <Plus aria-hidden />
+                    Add rule
+                </Clickable.Button>
+                {root ? (
+                    <Clickable.Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(event) =>
+                            add("group.add", event.currentTarget)
+                        }
+                    >
+                        <FolderPlus aria-hidden />
+                        Add group
+                    </Clickable.Button>
+                ) : null}
+            </div>
+        </>
     );
 }

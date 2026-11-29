@@ -57,7 +57,7 @@ A SQL `WHERE` clause, parameterized by default.
 
 | field | type | description |
 | --- | --- | --- |
-| `sql` | `string` | the clause, without `WHERE` (the empty group's identity when nothing is left: `1 = 1` for `and`, `1 = 0` for `or`) |
+| `sql` | `string` | the clause, without `WHERE` (`1 = 1`, the match-all, when nothing is left: an empty group is no condition) |
 | `params` | `JsonValue[]` | the parameters in order: the first placeholder is `params[0]` (empty with `inline`) |
 | `skipped` | `Skipped[]` | the nodes left out |
 
@@ -88,7 +88,7 @@ A MongoDB query document for `find`: `$and` and `$or` groups, a negated group as
 
 | field | type | description |
 | --- | --- | --- |
-| `query` | `MongoQuery` | the filter (an empty group's identity: `{}` for `and`, `{ $nor: [{}] }` for `or`): `{ readonly [key: string]: JsonValue }` |
+| `query` | `MongoQuery` | the filter (`{}`, the match-all, when nothing is left): `{ readonly [key: string]: JsonValue }` |
 | `skipped` | `Skipped[]` | the nodes left out |
 
 ## `formatJsonLogic`
@@ -112,7 +112,7 @@ compared for starts and ends, the three-argument `<=` for between, a field as `{
 
 | field | type | description |
 | --- | --- | --- |
-| `logic` | `JsonLogic` | the rule: an object of one operation, or `true`/`false` for an empty group |
+| `logic` | `JsonLogic` | the rule: an object of one operation, or `true` when nothing is left |
 | `skipped` | `Skipped[]` | the nodes left out |
 
 ## `formatCel`
@@ -137,7 +137,7 @@ skipped as `unknown-field`.
 
 | field | type | description |
 | --- | --- | --- |
-| `cel` | `string` | the expression (`true`/`false` for an empty group) |
+| `cel` | `string` | the expression (`true` when nothing is left) |
 | `skipped` | `Skipped[]` | the nodes left out |
 
 ## What every parser shares
@@ -152,7 +152,9 @@ A parser returns a `ParseResult`:
 A `ParseIssue` is `{ message, at }`, `at` a character offset (`number`) in SQL or a JSON path
 (`string`) in JsonLogic and MongoDB. Nesting deeper than the stack is an issue too
 (`nested too deeply`). A parser never throws. It reads a negated single rule as its opposite
-operator (`NOT a = 1` is `a != 1`) and a negated group as a group with `not: true`.
+operator (`NOT a = 1` is `a != 1`) and a negated group as a group with `not: true`. The match-all
+of its format is the empty query at the root and is left out inside a group; a constant false is an
+issue (`a constant false has no query form`).
 
 ## `parseSql`
 
@@ -188,7 +190,7 @@ function parseJsonLogic(logic: unknown): ParseResult;
 ```
 
 A JsonLogic rule, as `formatJsonLogic` writes it: the parsed JSON, not its text (`JSON.parse` it
-first). `true` and `false` are empty `and` and `or` groups.
+first). `true` is the empty query (left out inside a group); `false` is an issue.
 
 ## `parseMongoDb`
 

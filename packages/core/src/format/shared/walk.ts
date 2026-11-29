@@ -1,10 +1,19 @@
 // What every formatter shares (D6): one walk over the document, each node visited once (H3). Muted
-// nodes are left out with their subtree; with a fields config, only its fields are written (an
-// unknown field is skipped and reported); an operator the formatter has no form for, a value that
-// does not fit, a combinator it cannot write: skipped and reported, never thrown. Imports only types
-// from the root: a server formats with no model.
+// nodes are left out with their subtree; a group with nothing to write (no children, or every child
+// left out) is no condition and is left out too, negated or not, whatever its combinator, so an
+// unfinished group never empties the result (an empty root is the format's match-all); with a
+// fields config, only its fields are written (an unknown field is skipped and reported); an
+// operator the formatter has no form for, a value that does not fit, a combinator it cannot write:
+// skipped and reported, never thrown. A joined multi-value string (`between` "1,5") is read as its
+// list, as the model reads it. Imports no model code from the root (only types, and the pure
+// `split-values`): a server formats with no model.
 import type { FieldConfig } from "../../config/config-types";
 import type { Group, QueryDocument, Rule } from "../../document/query-types";
+import {
+    builtInArity,
+    splitValues,
+    typedValue,
+} from "../../document/split-values";
 import type { JsonValue } from "../../schema/json-schema";
 
 /** Why a node was left out of a format. */
@@ -26,32 +35,25 @@ export interface FormatOptions {
     readonly fields?: readonly FieldConfig[];
 }
 
-/** A rule as a formatter writes it: its field's config (when known) and its value, typed. */
+/** A rule as a formatter writes it: its field's config (when known) and its value, typed and split. */
 export interface RuleToWrite {
     readonly rule: Rule;
     readonly field: FieldConfig | undefined;
-    /** the value, a number for a number field's numeric strings */
+    /** the value, a joined multi-value string split, a number for a number field's numeric strings */
     readonly value: JsonValue;
     /** the other field's name, for a `field` value source */
     readonly other: string | undefined;
 }
 
-/** The value of a two-bound or list operator, if it has the right shape. */
+/**
+ * The value of a two-bound or list operator, if it has the right shape: `length` items, or a list
+ * of at least one (an empty `in` list is an unfinished rule, left out as `invalid-value`).
+ */
 export const listOf = (value: JsonValue, length?: number) =>
-    Array.isArray(value) && (length === undefined || value.length === length)
+    Array.isArray(value) &&
+    (length === undefined ? value.length > 0 : value.length === length)
         ? (value as readonly JsonValue[])
         : undefined;
-
-/** A number field's numeric strings as numbers (each of a list's). */
-function typed(value: JsonValue, field: FieldConfig | undefined): JsonValue {
-    if (field?.datatype !== "number") return value;
-    if (Array.isArray(value)) return value.map((each) => typed(each, field));
-    return typeof value === "string" &&
-        value.trim() !== "" &&
-        Number.isFinite(Number(value))
-        ? Number(value)
-        : value;
-}
 
 /**
  * Two bounds in order: numbers sorted ascending (a `between` written backwards is the range the
@@ -75,8 +77,8 @@ export function bounds(
 /**
  * Walks a query: `rule` writes a rule (`null`: the formatter has no form for its operator,
  * skipped as `unknown-operator`; `undefined`: its value does not fit, `invalid-value`); `group`
- * joins a group's written children (`undefined`: its combinator cannot be written). An empty group
- * is `group(group, [])`.
+ * joins a group's written children, at least one (`undefined`: its combinator cannot be written).
+ * A group with no written child is left out (`result` undefined at the root: the match-all).
  */
 export function walk<T>(
     query: QueryDocument | Group,
@@ -98,25 +100,25 @@ export function walk<T>(
             const parts = node.rules
                 .map(visit)
                 .filter((part): part is T => part !== undefined);
+            if (parts.length === 0) return undefined;
             return group(node, parts) ?? skip(node.id, "unknown-combinator");
         }
         const field = fields?.get(node.field);
         const byField = node.valueSource === "field";
+        const value = splitValues(node.value, builtInArity(node.operator));
         if (
             fields &&
             (!field ||
                 (byField &&
-                    [node.value]
-                        .flat()
-                        .some((name) => !fields.has(String(name)))))
+                    [value].flat().some((name) => !fields.has(String(name)))))
         ) {
             return skip(node.id, "unknown-field");
         }
         const written = rule({
             rule: node,
             field,
-            value: byField ? node.value : typed(node.value, field),
-            other: byField ? String(node.value) : undefined,
+            value: byField ? value : typedValue(value, field?.datatype),
+            other: byField ? String(value) : undefined,
         });
         return (
             written ??

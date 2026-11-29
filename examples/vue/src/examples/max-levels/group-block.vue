@@ -10,6 +10,7 @@ import { Badge } from "#/components/atoms/badge";
 import { Clickable } from "#/components/atoms/clickable";
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import AddGroup from "./add-group.vue";
+import EmptyState from "./empty-state.vue";
 import GroupBlock from "./group-block.vue";
 import { MAX_LEVELS } from "./levels";
 import RuleRow from "./rule-row.vue";
@@ -47,5 +48,8 @@ const ITEM = { class: styles.item };
             <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
             <RuleRow v-else :node-id="child.id" />
         </QueryBuilder.Rules>
+        <QueryBuilder.Empty :class="root ? styles.emptyState : styles.emptyNested">
+            <EmptyState :group-id="state.nodeId" :root="root" />
+        </QueryBuilder.Empty>
     </QueryBuilder.Group>
 </template>

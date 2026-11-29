@@ -31,3 +31,15 @@ export const value = "w-auto min-w-40 flex-1";
 /** A node's reasons: on their own line, hidden while there are none. */
 export const reasons =
     "palette-danger basis-full list-none ps-1 text-sm text-palette-accent empty:hidden";
+
+/** The empty state (`QueryBuilder.Empty`, while the root has no rules): a message, the add actions. */
+export const emptyState =
+    "flex flex-col items-start gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) p-4";
+
+/** A nested group's empty state: compact, on one line. */
+export const emptyNested =
+    "flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) border border-dashed border-(--qb-line) px-3 py-1.5";
+
+export const emptyText = "m-0";
+
+export const emptyActions = "flex flex-wrap gap-2";

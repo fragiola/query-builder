@@ -74,7 +74,7 @@ repaired:
 
 | code | when |
 | --- | --- |
-| `invalid_payload` | the payload does not fit the command's JSON Schema, or a value does not fit its operator (a string for a `between`) |
+| `invalid_payload` | the payload does not fit the command's JSON Schema, or a value does not fit its operator (a `between` value that is not two bounds, even split on its comma) |
 | `not_found` | no command of that name, or no node of that id |
 | `refused` | a rule of the query says no: a locked node, `maxLevels`, the root group's removal, an operator that is not the field's |
 | `vetoed` | a middleware said no |

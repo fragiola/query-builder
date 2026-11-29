@@ -6,6 +6,7 @@ import {
 import { COMBINATOR_LABELS } from "../_kit/fields";
 import AddRule from "./add-rule.vue";
 import { ORDER_FIELDS, ORDER_QUERY } from "./data";
+import EmptyState from "./empty-state.vue";
 import RuleRow from "./rule-row.vue";
 import SqlOutput from "./sql-output.vue";
 import * as styles from "./styles";
@@ -29,6 +30,9 @@ const model = createQueryBuilderModel(ORDER_QUERY, { fields: ORDER_FIELDS });
             <QueryBuilder.Rules v-slot="{ child }" :class="styles.rules">
                 <RuleRow :node-id="child.id" />
             </QueryBuilder.Rules>
+            <QueryBuilder.Empty :class="styles.emptyState">
+                <EmptyState />
+            </QueryBuilder.Empty>
         </QueryBuilder.Group>
         <SqlOutput :model="model" />
     </QueryBuilder.Root>

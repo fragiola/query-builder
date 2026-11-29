@@ -154,11 +154,7 @@ export function formatSql(
                 const list = listOf(value)?.map(side);
                 sql =
                     list && !list.includes(undefined)
-                        ? list.length
-                            ? `${field} ${not}IN (${list.join(", ")})`
-                            : not
-                              ? "1 = 1"
-                              : "1 = 0"
+                        ? `${field} ${not}IN (${list.join(", ")})`
                         : undefined;
             } else if (op === "between" || op === "notBetween") {
                 const pair = bounds(
@@ -179,17 +175,13 @@ export function formatSql(
         (group, parts) => {
             const combinator = group.combinator.toUpperCase();
             if (combinator !== "AND" && combinator !== "OR") return undefined;
-            const text = parts.length
-                ? parts
-                      .map((part) =>
-                          part.compound && parts.length > 1
-                              ? `(${part.sql})`
-                              : part.sql,
-                      )
-                      .join(` ${combinator} `)
-                : combinator === "AND"
-                  ? "1 = 1"
-                  : "1 = 0";
+            const text = parts
+                .map((part) =>
+                    part.compound && parts.length > 1
+                        ? `(${part.sql})`
+                        : part.sql,
+                )
+                .join(` ${combinator} `);
             return {
                 sql: group.not ? `NOT (${text})` : text,
                 params: parts.flatMap((part) => part.params),
@@ -199,7 +191,7 @@ export function formatSql(
             };
         },
     );
-    // each NUL becomes its placeholder, numbered in order
+    // nothing to write is no condition, the match-all; each NUL becomes its placeholder, in order
     let n = 0;
     const sql = (result?.sql ?? "1 = 1").replace(/\0/g, () =>
         placeholder === "?"

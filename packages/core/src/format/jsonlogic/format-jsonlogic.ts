@@ -101,11 +101,10 @@ export function formatJsonLogic(
         (group, parts) => {
             const combinator = group.combinator.toLowerCase();
             if (combinator !== "and" && combinator !== "or") return undefined;
-            const joined: JsonLogic = parts.length
-                ? { [combinator]: parts }
-                : combinator === "and";
+            const joined: JsonLogic = { [combinator]: parts };
             return group.not ? { "!": joined } : joined;
         },
     );
+    // nothing to write is no condition: `true`
     return { logic: result ?? true, skipped };
 }

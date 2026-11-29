@@ -1,6 +1,7 @@
 // Round trips over a generated corpus (Issue #4): parse(format(q)) is a query that formats the same
 // as q, for SQL (inline, in every dialect), MongoDB and JsonLogic. The corpus mixes nested and
-// negated groups, every operator, field value sources, and the values escaping is about.
+// negated groups, empty groups and empty `in` lists (left out, Epic #26), every operator, field
+// value sources, and the values escaping is about.
 import { describe, expect, it } from "vitest";
 import { formatJsonLogic } from "../../src/format/jsonlogic/index";
 import { formatMongoDb } from "../../src/format/mongodb/index";
@@ -65,6 +66,9 @@ const OPERATORS = {
     ],
 } as const;
 
+/** The ids of the corpus's rules with an empty `in` list: the only nodes a format may skip. */
+const unfinished = new Set<string>();
+
 function corpus(seed: number, size: number): QueryDocument[] {
     const next = random(seed);
     const pick = <T>(list: readonly T[]): T =>
@@ -95,8 +99,12 @@ function corpus(seed: number, size: number): QueryDocument[] {
                           : 0,
                   )
                 : /in$/i.test(operator)
-                  ? [one(), one()]
+                  ? next() < 0.15
+                      ? []
+                      : [one(), one()]
                   : one();
+        if (Array.isArray(value) && value.length === 0)
+            unfinished.add(`r${id + 1}`);
         return {
             type: "rule",
             id: `r${++id}`,
@@ -111,9 +119,13 @@ function corpus(seed: number, size: number): QueryDocument[] {
         id: `g${++id}`,
         combinator: pick(["and", "or"]),
         ...(next() < 0.25 && { not: true }),
-        rules: Array.from({ length: 1 + Math.floor(next() * 4) }, () =>
-            depth < 3 && next() < 0.3 ? group(depth + 1) : rule(),
-        ),
+        // an empty group now and then, the root's included
+        rules:
+            next() < 0.1
+                ? []
+                : Array.from({ length: 1 + Math.floor(next() * 4) }, () =>
+                      depth < 3 && next() < 0.3 ? group(depth + 1) : rule(),
+                  ),
     });
     return Array.from({ length: size }, () => ({
         version: 1,
@@ -130,6 +142,18 @@ const loaded = (json: unknown) =>
 describe("round trips over a generated corpus", () => {
     const queries = corpus(42, 150);
 
+    it("has empty groups, an empty root and empty in lists", () => {
+        const groups = (node: QueryNode): QueryNode[] =>
+            node.type === "group" ? [node, ...node.rules.flatMap(groups)] : [];
+        const all = queries.flatMap((query) => groups(query.query));
+        expect(
+            all.filter((node) => node.type === "group" && !node.rules.length)
+                .length,
+        ).toBeGreaterThan(10);
+        expect(queries.some((query) => !query.query.rules.length)).toBe(true);
+        expect(unfinished.size).toBeGreaterThan(10);
+    });
+
     it("parseSql(formatSql(q, { inline: true })) formats as q, in every dialect", () => {
         for (const dialect of [
             "ansi",
@@ -144,7 +168,10 @@ describe("round trips over a generated corpus", () => {
                     inline: true,
                     dialect,
                 });
-                expect(first.skipped).toEqual([]);
+                for (const { nodeId, reason } of first.skipped) {
+                    expect(unfinished.has(nodeId), nodeId).toBe(true);
+                    expect(reason).toBe("invalid-value");
+                }
                 const parsed = parseSql(first.sql, { dialect });
                 expect(parsed.issues, first.sql).toEqual([]);
                 expect(
@@ -167,12 +194,14 @@ describe("round trips over a generated corpus", () => {
             });
             const parsed = parseSql(first.sql, { params: first.params });
             expect(parsed.issues, first.sql).toEqual([]);
-            expect(
-                formatSql(loaded(parsed.query), {
-                    fields: FIELDS,
-                    dialect: "postgres",
-                }),
-            ).toEqual(first);
+            const again = formatSql(loaded(parsed.query), {
+                fields: FIELDS,
+                dialect: "postgres",
+            });
+            expect([again.sql, again.params]).toEqual([
+                first.sql,
+                first.params,
+            ]);
         }
     });
 

@@ -2,6 +2,7 @@
 // silently shadow a core name of the same spelling: tests/index.test.ts fails on one.
 export * from "@fragiola/query-builder";
 export type { CombinatorProps } from "./components/combinator";
+export type { EmptyProps, EmptyState } from "./components/empty";
 export type { GroupProps } from "./components/group";
 export type { HandleProps, HandleState } from "./components/handle";
 export type { NotProps, NotState } from "./components/not";

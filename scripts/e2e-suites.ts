@@ -129,7 +129,11 @@ function main(args: readonly string[]): void {
         suites = e2eSuites(paths, examples);
     }
     const outputs = {
-        playground: String(suites.playground),
+        // the playground's suite runs once the playground exists (the React Epic)
+        playground: String(
+            suites.playground &&
+                existsSync(join(root, "apps", "playground", "package.json")),
+        ),
         examples: JSON.stringify(suites.examples),
     };
     const lines = Object.entries(outputs).map(

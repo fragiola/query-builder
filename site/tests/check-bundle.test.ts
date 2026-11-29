@@ -36,8 +36,9 @@ function built(
 }
 
 describe("the bundle guard", () => {
-    it("guards the drag-and-drop feature and every formatter and parser", () => {
+    it("guards the command descriptions, the drag-and-drop feature and every formatter and parser", () => {
         expect(SUBPATHS.map((subpath) => subpath.entry)).toEqual([
+            "command-descriptions.js",
             "drag-and-drop.js",
             "format-sql.js",
             "format-mongodb.js",

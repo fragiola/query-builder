@@ -140,6 +140,30 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
 - **Bench targets are asserted** (Epic #5). Each hot path's bench (`packages/core/tests/**/*.bench.ts`,
   Vitest's `bench` fixture) reports its median to the job summary and fails over the Epic's target
   (Calendar's pattern); the deterministic gate stays the work-count tests in `pnpm test`.
+- **Command descriptions are an opt-in subpath** (Epic #5, Issue #2; the Epic's Risk "core root at
+  7 KB with a JSON Schema catalogue"). Measured: the payload and result schemas cost ~160 B in the
+  root (the compact builders), the seventeen descriptions ~490 B. The root's `get("commands")`
+  lists each command's name and JSON Schemas (what `dispatch` validates with);
+  `describedCommands(model)` from `@fragiola/query-builder/command-descriptions` adds the
+  descriptions an assistant reads (its own budget, ≤ 1 KB). Discarded: a lazily imported chunk
+  (`get` is synchronous) and shorter descriptions (they would no longer tell an assistant enough).
+- **Operator names** (Issue #2): `=`, `!=`, `<`, `<=`, `>`, `>=`, `contains`, `notContains`,
+  `startsWith`, `notStartsWith`, `endsWith`, `notEndsWith`, `in`, `notIn`, `between`,
+  `notBetween`, `null`, `notNull` (D1's camel case for the negations). Each datatype's list is a
+  string in `src/config/operators.ts`; an operator's arity is inferred from its name (0 for the
+  null checks, 2 for the betweens, n for the ins) unless the app's `operators` give it. Defaults:
+  text `""`, number `0`, boolean `false`, date `""`, select its first option (empty option groups
+  skipped); two bounds and an empty list for the multi-value operators; `null` for null checks.
+- **Shapes are refused, contents are validated** (Issue #2): a value that does not fit its
+  operator's arity (a joined string for `between`) is an `invalid_payload`; whether it is a good
+  value is validation (D4): the core's reasons are the codes `unknown-field`, `unknown-operator`,
+  `invalid-value`, `unknown-combinator`, then the app's reasons. A group's validation is its own
+  (combinator, the app's `validator`), never its children's, so an edit revalidates the path only.
+- **Placements and shifts** (Issue #2): `to.index` is the node's index once placed (at most the
+  end); `node.shift` moves a node one place among its siblings and, past the first or last, out of
+  its group (before or after it); the root's ends refuse. `maxLevels` counts the root as level 1.
+- **Ids** (Issue #2): the default `createId` is a counter (`n1`, `n2`, …) that skips the query's
+  ids; ids missing at load come from it, a taken id is refused (`/id`).
 - **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
   its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
   framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.
@@ -153,6 +177,7 @@ builds it (`pending`); a pending entry that is built, or a missing one without a
 | entry | budget |
 | --- | --- |
 | core root (`@fragiola/query-builder`) | ≤ 7 KB |
+| `/command-descriptions` | ≤ 1 KB |
 | `/format/sql` (with parameters) | ≤ 2 KB |
 | `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | ≤ 1.5 KB each |
 | `/parse/sql` | ≤ 4 KB |
@@ -185,7 +210,8 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | command | does |
 |---|---|
 | `pnpm install` | install dependencies (pnpm 12.22.0, `packageManager`) |
-| `pnpm check` | Biome lint + format + assist (non-mutating), then `check:layout` |
+| `pnpm check` | Biome lint + format + assist (non-mutating), then `check:layout` and `check:commands` |
+| `pnpm check:commands` | builds the core, then `packages/core/scripts/generate-command-docs.ts --check`: fails when `site/docs/api/commands.mdx` drifts from the catalogue (`pnpm --filter @fragiola/query-builder generate:commands` rewrites it) |
 | `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
 | `pnpm check:fix` | Biome check with auto-fix |
 | `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included) |

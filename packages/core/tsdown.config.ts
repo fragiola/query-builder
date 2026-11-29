@@ -5,6 +5,7 @@ export default defineConfig({
     // root never imports a subpath's code (scripts/check-bundle.ts reads the built source maps)
     entry: {
         index: "src/index.ts",
+        "command-descriptions": "src/command-descriptions/index.ts",
     },
     format: "esm",
     platform: "browser",

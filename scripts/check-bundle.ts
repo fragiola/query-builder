@@ -22,6 +22,10 @@ export interface Subpath {
 /** The core's subpath entries (none built yet is fine: a missing entry is skipped). */
 export const SUBPATHS: readonly Subpath[] = [
     {
+        entry: "command-descriptions.js",
+        folders: ["src/command-descriptions/"],
+    },
+    {
         entry: "drag-and-drop.js",
         folders: ["src/features/drag-and-drop/"],
     },

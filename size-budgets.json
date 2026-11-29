@@ -7,6 +7,11 @@
             "maxBytes": 7168
         },
         {
+            "name": "core /command-descriptions",
+            "entry": "packages/core/dist/command-descriptions.js",
+            "maxBytes": 1024
+        },
+        {
             "name": "core /format/sql",
             "entry": "packages/core/dist/format-sql.js",
             "maxBytes": 2048,

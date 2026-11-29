@@ -43,6 +43,7 @@ describe("the size budgets", () => {
         );
         const expected: Record<string, number> = {
             "core root": 7 * KB,
+            "core /command-descriptions": 1 * KB,
             "core /format/sql": 2 * KB,
             "core /format/mongodb": 1.5 * KB,
             "core /format/jsonlogic": 1.5 * KB,

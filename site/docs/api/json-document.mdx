@@ -71,9 +71,13 @@ The document as the model writes it (`get("query-json")`): every id is there.
 
 [Disabled and muted](/examples/disabled-and-muted) shows the two flags at work.
 
-A multi-value operator holds an **array**, never a joined string: `rule.set-value` refuses
-`"18,65"` for a `between` (`invalid_payload`), and a document that holds one loads with that rule
-invalid (`invalid-value`), left out of the formats.
+A multi-value operator holds an **array**. A joined string (`"18,65"` for a `between`,
+`"pro, team"` for an `in`) is read as its list: split on commas, each part trimmed and typed by the
+field's datatype, by the model (at load, `get("query-json")` then gives the array) and by the
+formatters. A `between` string that is not exactly two non-empty bounds (`"18 and 65"`) stays as
+given: `rule.set-value` refuses it (`invalid_payload`), and a document that holds one loads with
+that rule invalid (`invalid-value`), left out of the formats. A text bound that holds a comma is
+stored as an array.
 
 ## `QueryNodeJson`
 

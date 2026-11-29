@@ -146,9 +146,9 @@ The options are names: their labels are yours, kept beside each field in your co
 `state.options` are a select's options (option groups kept), or, for a `field` value source, the
 fields it may name as `{ value: name }`.
 
-`set` takes a JSON value of the operator's shape: a `between` takes two bounds and an `in` a list,
-never a joined string. A number input gives text; convert it before `set`, so the document holds
-a number:
+`set` takes a JSON value of the operator's shape: a `between` takes two bounds and an `in` a list
+(a comma-joined string is split into its list, but an array is what a control should give). A
+number input gives text; convert it before `set`, so the document holds a number:
 
 <Framework name="react">
 

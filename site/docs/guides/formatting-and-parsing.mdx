@@ -69,7 +69,8 @@ import type { QueryDocument } from "@fragiola/query-builder";
 A formatter takes the document (`model.get("query-json")`, or its root group
 `model.get("query")`) and the fields of your configuration. The fields decide what is written: a
 rule on a field you did not list is left out, and a number field's numeric strings are written as
-numbers.
+numbers. A multi-value rule stored as a comma-joined string (`between` `"1,5"`, `in` `"pt, br"`) is
+written like its array form, as the model reads it.
 
 ```ts title="formats.ts"
 import type { FieldConfig, QueryDocument } from "@fragiola/query-builder";

@@ -14,7 +14,7 @@ export const commandDescriptions: Readonly<Record<CommandName, string>> = {
     "rule.set-operator":
         "Set a rule's operator; the value stays if it fits the operator, else resets.",
     "rule.set-value":
-        "Set a rule's value: two bounds for between, an array for in, null for null checks.",
+        "Set a rule's value: two bounds for between, an array for in (a comma-joined string is split), null for null checks.",
     "rule.set-value-source":
         "Compare a rule with a value or with another field (its value is then a field name); the value resets.",
     "group.set-combinator":

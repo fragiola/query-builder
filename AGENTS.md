@@ -62,7 +62,8 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   disabled?, muted?, rules: (Rule | Group)[] }`; `Rule = { type: "rule", id, field, operator,
   value, valueSource?: "value" | "field", disabled?, muted? }`. `combinator` is one of the
   configured combinators (default `and`, `or`). Multi-value operators (`between`, `notBetween`,
-  `in`, `notIn`) hold an **array** value, never a joined string. Ids are explicit, generated at load
+  `in`, `notIn`) hold an **array** value; a joined string is read as its array (Epic #26, below).
+  Ids are explicit, generated at load
   when missing (injectable `createId`). The JSON Schema, `validateQuery(json)` (the issues, each with
   its JSON path), `QueryBuilderValidationError` (thrown by the model on an invalid document) and
   `get("query-json")` (a stable round trip).
@@ -158,7 +159,8 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   text `""`, number `0`, boolean `false`, date `""`, select its first option (empty option groups
   skipped); two bounds and an empty list for the multi-value operators; `null` for null checks.
 - **Shapes are refused, contents are validated** (Issue #2): a value that does not fit its
-  operator's arity (a joined string for `between`) is an `invalid_payload`; whether it is a good
+  operator's arity (`"1 and 5"` for `between`, a number for `in`) is an `invalid_payload`; a joined
+  string is normalized first (below), so `"1,5"` is no longer refused; whether it is a good
   value is validation (D4): the core's reasons are the codes `unknown-field`, `unknown-operator`,
   `invalid-value`, `unknown-combinator`, then the app's reasons. A group's validation is its own
   (combinator, the app's `validator`), never its children's, so an edit revalidates the path only.
@@ -225,9 +227,28 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   `$nor` of `{}`, `false`, a negated match-all) has no document form and is an issue
   (`a constant false has no query form`). Discarded: keeping the identity rule for `and` only (an
   empty `or` would still be the odd case), and writing a negated empty group as false.
-- **Formats and parsers share code only among themselves** (Issue #4): `src/format/shared/walk.ts`
-  and `src/parse/shared/nodes.ts` are chunks of their entries; neither imports a root module at run
-  time.
+- **Formats and parsers carry no model code** (Issue #4; Epic #26 reworded it from "share code
+  only among themselves"): `src/format/shared/walk.ts` and `src/parse/shared/nodes.ts` are chunks of
+  their entries; of the root's modules they import at run time only the pure
+  `src/document/split-values.ts` (a shared chunk with the root, no model code), which
+  `scripts/check-bundle.ts` enforces (`PURE`).
+- **A joined multi-value string is read as its list** (Epic #26, Issue #24; it answers the v1
+  report's open point "a document with a joined `between` string still loads; the rule is only
+  marked invalid"). A string value of an arity-2 or arity-`n` operator (`between` `"1,5"`, `in`
+  `"a, b ,c"`, as older documents and other tools store it) is split on commas, each part trimmed;
+  for `between` only when it gives exactly two non-empty bounds, for `in` non-empty items; else it
+  stays as given (invalid, `invalid-value`; refused by `rule.set-value`). The model types the parts
+  by the field's datatype (numeric strings on a `number` field become numbers; a `field` value
+  source keeps its names), at load (`loadQuery`'s `ruleValue`), in `rule.add`, `rule.set-value`
+  (so `dispatch`) and `rule.set-operator` (a value the new operator reads is kept). One pure module,
+  `src/document/split-values.ts` (`splitValues`, `typedValue`, and `builtInArity`, moved there from
+  `src/config/operators.ts` so the formatters share it), is imported by the model and by the
+  formatters' walk, which read raw documents the same way: a joined `between` formats like its
+  array. The order is kept (`"5,1"` is `[5, 1]`; sorting stays the formatters' `preserveOrder`
+  concern). `get("query-json")` of such a document is the normalized document, so its round trip
+  is the normalized form. The separator is a comma only: a text bound with a comma is stored as an
+  array. Discarded: refusing joined strings at load (it would break stored documents and tools that
+  write that form) and other separators.
 - **Focus and the tab stop** (the Epic's final review): the engine hears the model only while
   attached (`attach` subscribes and adds a middleware that notes where the focus is when a command
   starts, since an adapter may render before the commit is heard). After a commit it moves the focus
@@ -644,7 +665,8 @@ the guidelines; its tests and issues describe behaviour that our own tests repro
 - **Left behind on purpose:** immer and Redux (a plain immutable model and a command bus instead),
   the styled UI and its many component packages (headless parts instead), every formatter in the
   root entry and its 28 formats (four formatters and three parsers, each on its own subpath),
-  joined-string values for multi-value operators (arrays), text and translations, the
+  joined-string values as the stored form for multi-value operators (arrays: a joined string is
+  read, Epic #26, never written), text and translations, the
   independent-combinators form, and its drag-and-drop dependency (`react-dnd`; Pointer Events
   instead).
 

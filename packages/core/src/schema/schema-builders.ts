@@ -1,6 +1,6 @@
 // Compact builders for the schemas of the document and the commands: each schema is built where it
 // is read, from a few short calls, instead of long object literals repeated in every command (the
-// root's size budget). The builders keep their literal types, so the type tests read each schema
+// root stays light). The builders keep their literal types, so the type tests read each schema
 // back with `FromSchema` and compare it with its TypeScript type.
 import type { JsonSchema, JsonValue } from "./json-schema";
 

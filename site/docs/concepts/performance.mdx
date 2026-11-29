@@ -324,21 +324,20 @@ Each part hook (each composable, each injection function and control directive) 
 three components, one per control, render one each. The rule row itself calls no control hook,
 so it renders only when its own attributes change.
 
-## The budgets and the hot paths
+## The hot paths
 
-Size is a gate of the build, minified and gzipped: the core root stays within 7 KB, the React root
-within 4 KB, the Vue root within 5 KB, the Angular root within 7 KB, and each format, parser and feature pays its own budget only when imported
+Each format, parser and feature is a subpath an app pays for only when it imports it
 ([Installation](/docs/getting-started/installation#what-each-entry-costs)). Each hot path has a
-target and a deterministic work count that the tests gate:
+bench that reports its time and a deterministic work count that the tests check:
 
-| hot path | target | gate |
-| --- | --- | --- |
-| H1 one rule's value in a 1,000-rule query | 0.1 ms in the model | visits the path to the rule; renders only its value control |
-| H2 loading a query | 1,000 rules in 2 ms, 10,000 in 20 ms | one visit per node |
-| H3 formatting 1,000 rules to SQL | 2 ms | one visit per node |
-| H4 parsing a 1,000-rule SQL string | 10 ms | linear in the tokens |
-| H5 adding or removing a rule | | no sibling rule renders |
-| H6 a drag frame over 500 rules | 1 ms per pointer move | no layout read after the drag starts, one frame per animation frame |
+| hot path | work count |
+| --- | --- |
+| H1 one rule's value in a 1,000-rule query | visits the path to the rule; renders only its value control |
+| H2 loading a query (1,000 or 10,000 rules) | one visit per node |
+| H3 formatting 1,000 rules to SQL | one visit per node |
+| H4 parsing a 1,000-rule SQL string | linear in the tokens |
+| H5 adding or removing a rule | no sibling rule renders |
+| H6 a drag frame over 500 rules | no layout read after the drag starts, one frame per animation frame |
 
 An edit copies only the path from the root to the node it changes; validation and the controls'
 state are memoized by node, so they are computed again for that path only.

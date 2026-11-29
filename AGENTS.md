@@ -30,11 +30,12 @@ Today `packages/core`, `packages/react`, `packages/vue`, `packages/angular`, `ap
    CSS, docs text, API taken as is, nor "adapted" or translated snippets
    ([Provenance](#provenance)). `packages/core/tests/guard.test.ts` fails on a header that claims a
    port.
-2. **Light and fast are the main requirements**, weighed above feature count and convenience
-   ([Budgets](#budgets) and [Hot paths](#hot-paths)). Zero runtime dependencies in the core; ESM
-   only, `"sideEffects": false`; opt-in code on subpaths so an unused feature costs zero bytes. A
-   feature that cannot meet a budget is redesigned, made opt-in or moved to later, **never shipped
-   over budget**, and a budget is **never raised** without a decision recorded here.
+2. **Light and fast, as a habit** (`../guidelines/architecture/size-and-performance.md`): no
+   duplication, no heavy logic where simple logic works, zero runtime dependencies in the core;
+   ESM only, `"sideEffects": false`, tree-shakeable, opt-in code on subpaths so an unused feature
+   costs zero bytes ([Size](#size) and [Hot paths](#hot-paths)). There are **no numeric size or
+   timing limits** and no size gate: work never stops, is refused or waits for a decision because
+   of a package's size; the only question about added weight is whether it is the simplest way.
 3. **Core + adapters.** All logic that is not rendering lives in `packages/core`, which never
    imports a framework and never touches global `document`, `window`, `requestAnimationFrame`,
    `ResizeObserver`, `crypto` or the timers: DOM access goes through the root element's
@@ -50,8 +51,8 @@ Today `packages/core`, `packages/react`, `packages/vue`, `packages/angular`, `ap
 6. **App policy stays in the app**: no undo/redo, persistence, translations, labels or
    announcement text in the packages; the examples show them as copyable code.
 7. **Every rule a reviewer would otherwise remember is a test**: the guard test, schema/type
-   equality, the layout check, the CI workflow guard, the size gate, the bundle guard, the
-   work-count tests.
+   equality, the layout check, the CI workflow guard, the bundle guard, the work-count
+   tests.
 
 ## Decisions (D1–D12)
 
@@ -136,17 +137,18 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
 
 - **Utils follow the Fragiola core layout, not namespace objects** (Epic #5). A helper is one
   function in the domain folder that uses it (Calendar's rule), not a member of a `<domain>`
-  object: an object's members are not tree-shaken and their names survive minification, which the
-  budgets cannot afford.
-- **Bench targets are asserted** (Epic #5). Each hot path's bench (`packages/core/tests/**/*.bench.ts`,
-  Vitest's `bench` fixture) reports its median to the job summary and fails over the Epic's target
-  (Calendar's pattern); the deterministic gate stays the work-count tests in `pnpm test`.
+  object: an object's members are not tree-shaken and their names survive minification, which a
+  light root avoids.
+- **Benches are reports** (Epic #5; superseded on 2026-11-29 by Epic #21, which removed the timing
+  targets the benches asserted). Each hot path's bench (`packages/core/tests/**/*.bench.ts`,
+  Vitest's `bench` fixture) reports its median to the job summary and fails for no time; the
+  deterministic guard stays the work-count tests in `pnpm test`.
 - **Command descriptions are an opt-in subpath** (Epic #5, Issue #2; the Epic's Risk "core root at
   7 KB with a JSON Schema catalogue"). Measured: the payload and result schemas cost ~160 B in the
   root (the compact builders), the seventeen descriptions ~490 B. The root's `get("commands")`
   lists each command's name and JSON Schemas (what `dispatch` validates with);
   `describedCommands(model)` from `@fragiola/query-builder/command-descriptions` adds the
-  descriptions an assistant reads (its own budget, ≤ 1 KB). Discarded: a lazily imported chunk
+  descriptions an assistant reads, only when imported. Discarded: a lazily imported chunk
   (`get` is synchronous) and shorter descriptions (they would no longer tell an assistant enough).
 - **Operator names** (Issue #2): `=`, `!=`, `<`, `<=`, `>`, `>=`, `contains`, `notContains`,
   `startsWith`, `notStartsWith`, `endsWith`, `notEndsWith`, `in`, `notIn`, `between`,
@@ -181,7 +183,7 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   `data-drop-target` on the `rules` of the group a drop would land in.
 - **Keyboard move is drag and drop's** (Issue #3; Tree's `keyboard-drag` precedent): Space, the
   arrows, Enter and Escape on a handle move a node only with `dragAndDrop()` installed, so the root
-  pays nothing for it (the root's budget). Without the feature, apps move nodes with `node.shift` or
+  pays nothing for it. Without the feature, apps move nodes with `node.shift` or
   `node.move` from their own buttons. Up/Down go through every place the node may take (each
   group's gaps in document order, places `model.can` refuses skipped).
 - **Drop targets** (Issue #3): under the pointer, the innermost node: a rule's upper half is before
@@ -233,8 +235,9 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
 - **Lookup tables of the formats and parsers are null-prototype** (the Epic's final review): an
   operator named `toString` or `__proto__` is no operator, skipped or refused like any unknown one.
   Parsers answer nesting deeper than the stack with an issue (`nested too deeply`).
-- **The root has no byte to spare** (Epic #5): 7,168 of 7,168 B. The next change to the root's code
-  pays for itself with a cut elsewhere, or comes with a budget decision here.
+- **The root's size budget** (Epic #5): superseded on 2026-11-29 by Epic #21. The budgets are gone
+  (no numeric size limits, `../guidelines/decisions.md#size-and-performance`); a change to the
+  root is kept light as any other.
 - **Site export waits for the embed app** (Epic #5). The CI job existed from the first commit, its
   step running once `site/export.ts` exists (`hashFiles`): the React Epic (#9) brought it.
 
@@ -398,7 +401,7 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
 - **The `internal` entry** (`internal/`, Calendar's): the tokens, the store and a part's wiring,
   shared by the root entry and `/drag-and-drop` (ng-packagr entries share code only through their
   public APIs). Not an app's API. `scripts/size-report.ts` counts the sibling entries an ng-packagr
-  bundle imports by the package's name, so the root's budget includes it.
+  bundle imports by the package's name, so the root's reported size includes it.
 
 ### Decisions taken in Epic #15
 
@@ -509,42 +512,30 @@ key, a format function or an example is missing from its page (its "the Vue refe
 reference" blocks: every export and part of each package on `api/vue.mdx` and `api/angular.mdx`). Not now: the registration in
 `../www/projects.json` (fragiola/www#98).
 
-## Budgets
+## Size
 
-Min + gzip, `size-budgets.json`, the gate of `pnpm size` (an entry counts with every chunk it
-imports; a feature counts what the root does not already bring). An entry not built yet names what
-builds it (`pending`); a pending entry that is built, or a missing one without a reason, fails.
-
-| entry | budget |
-| --- | --- |
-| core root (`@fragiola/query-builder`) | ≤ 7 KB |
-| `/command-descriptions` | ≤ 1 KB |
-| `/format/sql` (with parameters) | ≤ 2 KB |
-| `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | ≤ 1.5 KB each |
-| `/parse/sql` | ≤ 4 KB |
-| `/parse/jsonlogic`, `/parse/mongodb` | ≤ 1.5 KB each |
-| `/drag-and-drop` (core) | ≤ 2.5 KB |
-| react root | ≤ 4 KB |
-| vue root | ≤ 5 KB |
-| angular root | ≤ 7 KB |
-| `/drag-and-drop` per adapter | ≤ 1 KB |
+`pnpm size` (`scripts/size-report.ts`) is a **report**, never a gate: after `pnpm build` it prints
+(and, in CI, writes to the job summary) the min + gzip size of every public entry, with every chunk
+it imports (a feature counts what the root does not already bring; an ng-packagr bundle counts the
+sibling entries it imports), and of every built file. An entry not built yet is reported as such.
+No size fails it, and no entry has a numeric limit (Epic #21, which removed `size-budgets.json`).
 
 The reference (react-querybuilder v8.29.0) ships immer and Redux and every formatter in its root
-entry; these budgets are what an app pays here for the same jobs, each only when imported.
+entry; here each format, parser and feature costs an app nothing until it is imported.
 
 ## Hot paths
 
-Each has a bench (`pnpm bench`, its median against the target) and a deterministic work-count test
-(`pnpm test`, a gate).
+Each has a bench (`pnpm bench`, a report of its median that fails for no time) and a deterministic
+work-count test (`pnpm test`, which guards the behaviour).
 
-| hot path | target | work-count gate |
-| --- | --- | --- |
-| H1 update one rule's value in a 1,000-rule query | ≤ 0.1 ms in the model | visits O(depth) nodes; re-renders only that rule's parts (0 renders of ancestors and siblings) |
-| H2 model load | 1,000 rules ≤ 2 ms; 10,000 ≤ 20 ms | linear: nodes visited = nodes in the document |
-| H3 format 1,000 rules to SQL | ≤ 2 ms | one visit per node |
-| H4 parse a 1,000-rule SQL string | ≤ 10 ms | linear in tokens |
-| H5 add / remove a rule | — | 0 renders of sibling rules |
-| H6 drag frame on a 500-rule query | ≤ 1 ms per pointermove | 0 layout reads per frame after drag start (rects measured once at start), rAF-batched |
+| hot path | work-count test |
+| --- | --- |
+| H1 update one rule's value in a 1,000-rule query | visits O(depth) nodes; re-renders only that rule's parts (0 renders of ancestors and siblings) |
+| H2 model load (1,000 and 10,000 rules) | linear: nodes visited = nodes in the document |
+| H3 format 1,000 rules to SQL | one visit per node |
+| H4 parse a 1,000-rule SQL string | linear in tokens |
+| H5 add / remove a rule | 0 renders of sibling rules |
+| H6 drag frame on a 500-rule query, per pointermove | 0 layout reads per frame after drag start (rects measured once at start), rAF-batched |
 
 ## Commands
 
@@ -558,9 +549,9 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | `pnpm check:fix` | Biome check with auto-fix |
 | `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included; `examples/vue`: `vue-tsc` on TypeScript 6.0.3; `packages/angular`: `ngc` on TypeScript 6.0.3) |
 | `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `vue` (the same in jsdom with `@vue/test-utils`, templates compiled at runtime by Vue's full build, and a server render in node), `angular` (the same in jsdom, zoneless, the directives compiled by the Angular compiler through `@analogjs/vite-plugin-angular`), `examples-shared`, `examples-react` and `examples-vue` (the metadata, the themes and their contrast, the examples' contract; Vue's: the copies of React's styles, kit and vendored files), `playground`, and `site` (the repository's script tests) |
-| `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
+| `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): a report of each median, never a gate |
 | `pnpm build` | `pnpm -r build` (tsdown; ng-packagr for `packages/angular`), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
-| `pnpm size` | the size budgets of `size-budgets.json` (a gate; an ng-packagr bundle counts the sibling entries it imports, `internal` for the Angular root) and every built file's size: after `pnpm build` |
+| `pnpm size` | a report, never a gate: every public entry's min + gzip size with the chunks it imports (an ng-packagr bundle counts the sibling entries it imports, `internal` for the Angular root) and every built file's size: after `pnpm build` |
 | `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (a scratch app on the adapter's tarball only, typechecked, built and loaded by its dev server: React's a Vite + React app; Vue's a Vite + Vue app of single-file components, checked by `vue-tsc` against the published types, its pins examples/vue's; Angular's a zoneless Vite + Angular app of standalone components, checked by `ngc` with strict templates, its pins the Angular package's; `scripts/check-package.ts`) |
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
@@ -576,8 +567,8 @@ build** job, which asks `fragiola/www` to rebuild fragiola.com (a `repository_di
 `project-updated`, with the `WWW_DISPATCH_TOKEN` secret: a fine-grained token with Contents: read &
 write on `fragiola/www`; without it the step is skipped, not failed). Every other job is
 `if: github.event_name != 'push'` (Changesets: pull requests only), or needs one that is. Jobs:
-**Checks** (`pnpm check`, `typecheck`, `test`, `build`, `size` — a gate —, `bench`, the size and
-bench tables in the job summary), **Package** (`pnpm check:package`), **Changesets**
+**Checks** (`pnpm check`, `typecheck`, `test`, `build`, then the `size` and `bench` reports, their
+tables in the job summary; neither fails for a size or a time), **Package** (`pnpm check:package`), **Changesets**
 (`pnpm changeset status --since=origin/<base>`, skipped for `changeset-release/*`), **Changes**
 (`fetch-depth: 2`, `node scripts/e2e-suites.ts`, tested by `site/tests/e2e-suites.test.ts`): none for
 docs only (`site/docs/**`, `*.md`, `AGENTS.md`); `packages/react` or `examples/react`: the playground
@@ -617,13 +608,12 @@ examples/vue/       examples-vue (private)    src/examples/<slug>/ (index.vue, s
                                               src/components/ (the kit over Reka UI), src/embed/, tests/
 site/               site                      export.ts, dev.ts, dev-proxy.ts, contract.ts, sources.ts, project.json,
                                               examples.json, docs/ (the pages; api/commands.mdx generated),
-                                              tests/ (the script tests: layout, e2e selection, CI workflow, size gate,
+                                              tests/ (the script tests: layout, e2e selection, CI workflow, size report,
                                               bundle guard, package check); docs/api/commands.mdx (generated)
 scripts/                                      check-layout, check-dts, check-bundle, check-package, e2e-suites,
                                               source-condition, built-files, size-report
 .changeset/                                   config.json and the pending changesets
 .github/workflows/ci.yml                      Checks, Package, Changesets, Changes, E2E, Site export, Trigger www build
-size-budgets.json                             the size budgets
 ```
 
 ## Provenance
@@ -692,5 +682,6 @@ Every change keeps the packages small, simple and fast. Before writing code:
   happen, no wrapper with a single caller unless its name says something the code does not.
 - **Hot paths allocate nothing they do not need**: an edit touches the path to its node, a drag
   frame reads no layout.
-- **Size is a gate.** `pnpm size` fails over a budget; a PR says what an entry grew, and why.
+- **Light as a habit, not a limit.** No numeric size or timing limit and no size gate: `pnpm size`
+  and `pnpm bench` are reports to look at. A change that adds weight is the simplest way to do it.
 - **Tests share their setup**, never a copy.

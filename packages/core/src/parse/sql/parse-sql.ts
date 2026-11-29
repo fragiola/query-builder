@@ -34,6 +34,9 @@ interface Token {
 
 const KINDS = ["str", "id", "num", "param", "word", "op"] as const;
 
+/** The keywords that are never a column unquoted (a quoted one is: `"and"`). */
+const RESERVED = /^(AND|OR|NOT|IN|BETWEEN|LIKE|IS|ESCAPE)$/;
+
 /** The token pattern: a string (MySQL's with backslash escapes), a quoted identifier, … */
 const tokenPattern = (mysql: boolean) =>
     new RegExp(
@@ -153,11 +156,12 @@ export function parseSql(
                     if (word === "TRUE" || word === "FALSE")
                         return { value: word === "TRUE" };
                     if (word === "NULL") return { value: null };
+                    // a keyword is no column: `age > AND` is missing its value
+                    if (RESERVED.test(word)) break;
                     return { value: token.text, field: true };
                 }
-                default:
-                    throw new ParseStop("expected a value", token.at);
             }
+            throw new ParseStop("expected a value", token.at);
         };
         const field = () => {
             const token = peek();
@@ -167,7 +171,8 @@ export function parseSql(
             }
             if (
                 token?.kind === "word" &&
-                !/^(AND|OR|NOT|NULL|TRUE|FALSE)$/i.test(token.text)
+                !/^(NULL|TRUE|FALSE)$/i.test(token.text) &&
+                !RESERVED.test(token.word)
             ) {
                 i++;
                 return token.text;

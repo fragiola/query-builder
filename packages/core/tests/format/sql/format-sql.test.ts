@@ -84,7 +84,7 @@ describe("formatSql (D7)", () => {
         ).toBe("[active] = 0");
     });
 
-    it("nests groups in parentheses, writes NOT groups, and writes an empty group as its identity", () => {
+    it("nests groups in parentheses and writes NOT groups", () => {
         const root = group("or", [
             rule("name", "=", "a"),
             group("and", [rule("age", ">", 1), rule("age", "<", 9)]),
@@ -93,19 +93,6 @@ describe("formatSql (D7)", () => {
         ]);
         expect(sql(root, { inline: true }).sql).toBe(
             '"name" = \'a\' OR ("age" > 1 AND "age" < 9) OR NOT ("active" = TRUE) OR "born" IS NULL',
-        );
-        expect(sql(group("and", [])).sql).toBe("1 = 1");
-        expect(sql(group("and", [], { not: true })).sql).toBe("NOT (1 = 1)");
-        expect(sql(group("or", [])).sql).toBe("1 = 0");
-        expect(sql(group("or", [], { not: true })).sql).toBe("NOT (1 = 0)");
-        expect(
-            sql(group("or", [rule("age", "=", 1, { muted: true })])).sql,
-        ).toBe("1 = 0");
-        expect(sql(group("and", [rule("country", "in", [])])).sql).toBe(
-            "1 = 0",
-        );
-        expect(sql(group("and", [rule("country", "notIn", [])])).sql).toBe(
-            "1 = 1",
         );
     });
 

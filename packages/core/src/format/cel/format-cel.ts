@@ -114,15 +114,13 @@ export function formatCel(
         (group, parts) => {
             const combinator = group.combinator.toLowerCase();
             if (combinator !== "and" && combinator !== "or") return undefined;
-            const text = parts.length
-                ? parts
-                      .map((part) =>
-                          part.compound && parts.length > 1
-                              ? `(${part.cel})`
-                              : part.cel,
-                      )
-                      .join(combinator === "and" ? " && " : " || ")
-                : String(combinator === "and");
+            const text = parts
+                .map((part) =>
+                    part.compound && parts.length > 1
+                        ? `(${part.cel})`
+                        : part.cel,
+                )
+                .join(combinator === "and" ? " && " : " || ");
             return group.not
                 ? { cel: `!(${text})` }
                 : {
@@ -131,5 +129,6 @@ export function formatCel(
                   };
         },
     );
+    // nothing to write is no condition: `true`
     return { cel: result?.cel ?? "true", skipped };
 }

@@ -109,13 +109,10 @@ export function formatMongoDb(
         (group, parts) => {
             const combinator = group.combinator.toLowerCase();
             if (combinator !== "and" && combinator !== "or") return undefined;
-            const joined: MongoQuery = parts.length
-                ? { [`$${combinator}`]: parts }
-                : combinator === "and"
-                  ? {}
-                  : { $nor: [{}] };
+            const joined: MongoQuery = { [`$${combinator}`]: parts };
             return group.not ? { $nor: [joined] } : joined;
         },
     );
+    // nothing to write is no condition: the match-all filter
     return { query: result ?? {}, skipped };
 }

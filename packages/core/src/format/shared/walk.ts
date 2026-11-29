@@ -1,5 +1,7 @@
 // What every formatter shares (D6): one walk over the document, each node visited once (H3). Muted
-// nodes are left out with their subtree; with a fields config, only its fields are written (an
+// nodes are left out with their subtree; a group with nothing to write (no children, or every child
+// left out) is no condition and is left out too, negated or not, whatever its combinator, so an
+// unfinished group never empties the result (an empty root is the format's match-all); with a fields config, only its fields are written (an
 // unknown field is skipped and reported); an operator the formatter has no form for, a value that
 // does not fit, a combinator it cannot write: skipped and reported, never thrown. Imports only types
 // from the root: a server formats with no model.
@@ -36,9 +38,13 @@ export interface RuleToWrite {
     readonly other: string | undefined;
 }
 
-/** The value of a two-bound or list operator, if it has the right shape. */
+/**
+ * The value of a two-bound or list operator, if it has the right shape: `length` items, or a list
+ * of at least one (an empty `in` list is an unfinished rule, left out as `invalid-value`).
+ */
 export const listOf = (value: JsonValue, length?: number) =>
-    Array.isArray(value) && (length === undefined || value.length === length)
+    Array.isArray(value) &&
+    (length === undefined ? value.length > 0 : value.length === length)
         ? (value as readonly JsonValue[])
         : undefined;
 
@@ -75,8 +81,8 @@ export function bounds(
 /**
  * Walks a query: `rule` writes a rule (`null`: the formatter has no form for its operator,
  * skipped as `unknown-operator`; `undefined`: its value does not fit, `invalid-value`); `group`
- * joins a group's written children (`undefined`: its combinator cannot be written). An empty group
- * is `group(group, [])`.
+ * joins a group's written children, at least one (`undefined`: its combinator cannot be written).
+ * A group with no written child is left out (`result` undefined at the root: the match-all).
  */
 export function walk<T>(
     query: QueryDocument | Group,
@@ -98,6 +104,7 @@ export function walk<T>(
             const parts = node.rules
                 .map(visit)
                 .filter((part): part is T => part !== undefined);
+            if (parts.length === 0) return undefined;
             return group(node, parts) ?? skip(node.id, "unknown-combinator");
         }
         const field = fields?.get(node.field);

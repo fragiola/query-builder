@@ -20,7 +20,7 @@ import { LOADERS } from "./loaders.generated";
 import "./styles.css";
 
 // Without overlay promotion (no example opens a modal overlay). `?id=<id>` renders one example on
-// the whole viewport, with no chrome: the site puts it in an iframe (contract v1.8, §5). The theme
+// the whole viewport, with no chrome: the site puts it in an iframe (contract v1.9, §5). The theme
 // is already on `<body>` (vite.shared.ts, before the first paint); the site changes it with a
 // message. Without an id, a plain list of links (local checks).
 

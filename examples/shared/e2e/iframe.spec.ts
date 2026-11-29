@@ -10,7 +10,7 @@ import {
 } from "./helpers";
 
 // The examples as fragiola.com shows them: in an iframe of a same-origin page (e2e/serve.ts,
-// /host.html), talking to it with the site export's messages (contract v1.8, §5.2).
+// /host.html), talking to it with the site export's messages (contract v1.9, §5.2).
 
 interface Message {
     type: string;

@@ -113,7 +113,7 @@ describe("formatSql (D7)", () => {
             rule("name", "=", "ok"),
             rule("password", "=", "x"),
             rule("age", "near", 3),
-            rule("age", "between", "1,2"),
+            rule("age", "between", "1 and 2"),
             rule("age", ">", "zip", { valueSource: "field" }),
             rule("name", "=", "muted", { muted: true }),
             group("and", [rule("age", "=", 1)], { muted: true }),

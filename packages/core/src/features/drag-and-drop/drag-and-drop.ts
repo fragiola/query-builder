@@ -425,14 +425,11 @@ export function dragAndDrop(
                     }
                 },
                 attach(element) {
+                    // a press on the handle or on what is inside it (its icon)
                     const onPress = (event: PointerEvent) => {
-                        const nodeId = (
-                            event.target as Element | null
-                        )?.matches?.(HANDLE)
-                            ? (event.target as Element).getAttribute(
-                                  "data-node-id",
-                              )
-                            : null;
+                        const nodeId = (event.target as Element | null)
+                            ?.closest?.(HANDLE)
+                            ?.getAttribute("data-node-id");
                         if (nodeId) press(event, nodeId);
                     };
                     element.addEventListener("pointerdown", onPress);

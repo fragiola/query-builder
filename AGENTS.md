@@ -20,8 +20,8 @@ each framework has a thin adapter.
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
 | `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.8), the dev proxy, the docs and the repository's script tests | |
 
-Today `packages/core`, `packages/react`, `packages/vue`, `apps/playground`, `examples/shared`,
-`examples/react`, `examples/vue` and `site` exist.
+Today `packages/core`, `packages/react`, `packages/vue`, `packages/angular`, `apps/playground`,
+`examples/shared`, `examples/react`, `examples/vue` and `site` exist.
 
 ## Non-negotiable rules
 
@@ -360,6 +360,67 @@ idioms (`../guidelines/components/primitives.md#in-vue-and-angular`), the core r
   the palettes are copies of examples/react's vendored files (`tests/vendored.test.ts`). The select
   wears the newer registry's positioner classes (`isolate z-50 outline-none`) on Reka's content.
 
+## The Angular adapter
+
+`@fragiola/query-builder-angular` (Epic #15, Issue #13): the React and Vue adapters' public shape in
+Angular 22 idioms, zoneless (`../guidelines/components/primitives.md#in-vue-and-angular`), the core
+re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packagr secondary entries
+(`/drag-and-drop` adds `*queryBuilderDropIndicator`). Built by ng-packagr on TypeScript 6.0.3
+(pinned in this package only: the Angular compiler supports `>=6.0 <6.1`), packed from its folder
+(`scripts/check-dist.ts` removes ng-packagr's manifests and checks the bundles' imports, as Calendar's).
+
+- **Directives** (`src/lib/directives/`, `QUERY_BUILDER` lists them): standalone attribute
+  directives on the app's own elements, the part's node id the selector's input (a bare attribute
+  is the default): `[queryBuilderRoot]="model"` (`features`, `(announce)`), `[queryBuilderGroup]`,
+  `[queryBuilderRules]` with its children template `*queryBuilderChild="let child"` (React's
+  children function: one view per child, keyed by id, its context the same `{ id, type }` for the
+  child's life) whose element is the item (`[queryBuilderItem]="child"`, `role="listitem"`),
+  `[queryBuilderRule]`, `[queryBuilderHandle]`, `[queryBuilderCombinator]` (a press cycles),
+  `[queryBuilderNot]` (`aria-pressed`), and the controls `[queryBuilderField]`,
+  `[queryBuilderOperator]`, `[queryBuilderValue]`, `[queryBuilderValueSource]` (D10: the part's
+  attributes and `disabled` on the app's element, `state()` and `set(value)` through `exportAs`).
+  `*queryBuilderDropIndicator="let drop"` on `/drag-and-drop` is structural (its element exists only
+  while a drag targets its node). The contract in Angular's terms (`tests/contract.test.ts`): the
+  directive sits on the consumer's element (Angular's `render`), its classes and attributes kept,
+  state through `exportAs` signals and `data-*`, a template reference the host element.
+- **Injection functions** (`src/lib/inject/`): `injectRuleField`, `injectRuleOperator`,
+  `injectRuleValue`, `injectRuleValueSource`, `injectGroupCombinator` give `{ state, props, set }`
+  (signals), `injectGroup`, `injectRule` `{ state, props }`, `injectQueryBuilder` `{ model, engine }`
+  (signals: another model on the root is another value). A node id is a value or a getter; it
+  defaults to the enclosing node (the element injector's), else the root group.
+- **Per-node signals** (D5, `internal/utils/node-store.ts`, Vue's store with signals): each node's
+  version a signal only its parts' computeds read; the query, the model and the engine never enter
+  Angular's reactivity. A part's snapshot keeps its previous halves while nothing in them differs.
+  Attributes are written by effects (`bindAttributes`), never host bindings: a host binding belongs
+  to the app's view, which a change would render again whole. Gates: `tests/render-counts.test.ts`
+  (H1, H5: OnPush app components counted by their template runs, the engine's part reads by node,
+  the attribute writes by a MutationObserver) and `tests/view-reads.test.ts`.
+- **The `internal` entry** (`internal/`, Calendar's): the tokens, the store and a part's wiring,
+  shared by the root entry and `/drag-and-drop` (ng-packagr entries share code only through their
+  public APIs). Not an app's API. `scripts/size-report.ts` counts the sibling entries an ng-packagr
+  bundle imports by the package's name, so the root's budget includes it.
+
+### Decisions taken in Epic #15
+
+- **No `[(query)]`** (Issue #13; the Epic's scope named it): the React adapter's decision holds (the
+  model is the app's, the core has no command that replaces the whole query). Unlike Vue, nothing
+  remounts on a new model: every part reads the root's instance through a signal, so another model
+  reads every part again in place (a child whose id and type stay keeps its view, and so its focus).
+- **One render per root and task** (`renderSoon`, Flow's; `../guidelines/architecture/core-and-adapters.md#an-angular-adapter-without-zonejs`):
+  after a model commit or an engine view change, the root calls `ApplicationRef.tick()` in a
+  microtask, its error to the app's `ErrorHandler`. `tests/keyboard.test.ts` reads a key press's
+  result after microtasks only.
+- **A template listener marks its component and its ancestors for check** (Angular's own rule):
+  typing in a value input renders `ValueInput` and runs its ancestors' templates once, unchanged
+  (`AppRule`, `AppGroup`); no sibling renders, and only the edited rule's and its ancestors' parts
+  are read again. The same edit as a command renders `ValueInput` only. Both are gated.
+- **One flush of the engine per tick of mounts** (Vue's decision): each handle asks the store for a
+  flush after its render (`afterRenderEffect`), batched in a microtask. A view of a child that goes
+  away with the focus in it hands its node to the store (`store.lost`), so the node's handle takes
+  the focus back where it lands in the same render (a keyboard drop).
+- **No absent attribute** (Vue's decision): the control `props` drop `undefined` entries; `disabled`
+  is present or absent, `aria-invalid` `"true"`/`"false"`.
+
 ## Examples and the playground
 
 Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):
@@ -472,12 +533,12 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | `pnpm check:commands` | builds the core, then `packages/core/scripts/generate-command-docs.ts --check`: fails when `site/docs/api/commands.mdx` drifts from the catalogue (`pnpm --filter @fragiola/query-builder generate:commands` rewrites it) |
 | `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
 | `pnpm check:fix` | Biome check with auto-fix |
-| `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included; `examples/vue`: `vue-tsc` on TypeScript 6.0.3) |
-| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `vue` (the same in jsdom with `@vue/test-utils`, templates compiled at runtime by Vue's full build, and a server render in node), `examples-shared`, `examples-react` and `examples-vue` (the metadata, the themes and their contrast, the examples' contract; Vue's: the copies of React's styles, kit and vendored files), `playground`, and `site` (the repository's script tests) |
+| `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included; `examples/vue`: `vue-tsc` on TypeScript 6.0.3; `packages/angular`: `ngc` on TypeScript 6.0.3) |
+| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `vue` (the same in jsdom with `@vue/test-utils`, templates compiled at runtime by Vue's full build, and a server render in node), `angular` (the same in jsdom, zoneless, the directives compiled by the Angular compiler through `@analogjs/vite-plugin-angular`), `examples-shared`, `examples-react` and `examples-vue` (the metadata, the themes and their contrast, the examples' contract; Vue's: the copies of React's styles, kit and vendored files), `playground`, and `site` (the repository's script tests) |
 | `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
-| `pnpm build` | `pnpm -r build` (tsdown), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
-| `pnpm size` | the size budgets of `size-budgets.json` (a gate) and every built file's size: after `pnpm build` |
-| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (a scratch app on the adapter's tarball only, typechecked, built and loaded by its dev server: React's a Vite + React app; Vue's a Vite + Vue app of single-file components, checked by `vue-tsc` against the published types, its pins examples/vue's; `scripts/check-package.ts`) |
+| `pnpm build` | `pnpm -r build` (tsdown; ng-packagr for `packages/angular`), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
+| `pnpm size` | the size budgets of `size-budgets.json` (a gate; an ng-packagr bundle counts the sibling entries it imports, `internal` for the Angular root) and every built file's size: after `pnpm build` |
+| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (a scratch app on the adapter's tarball only, typechecked, built and loaded by its dev server: React's a Vite + React app; Vue's a Vite + Vue app of single-file components, checked by `vue-tsc` against the published types, its pins examples/vue's; Angular's a zoneless Vite + Angular app of standalone components, checked by `ngc` with strict templates, its pins the Angular package's; `scripts/check-package.ts`) |
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
 | `pnpm e2e` | the Playwright suites of the playground and the examples apps |
@@ -509,6 +570,10 @@ change under `.github/workflows/` needs a token with the `workflow` scope, or a 
 ## Repository layout
 
 ```
+packages/angular/   @fragiola/query-builder-angular  src/lib/directives/, src/lib/inject/ (the injection functions),
+                                              internal/ (the shared entry: tokens, the node store, a part's
+                                              wiring), one folder per subpath (an ng-packagr secondary entry),
+                                              scripts/check-dist.ts
 packages/vue/       @fragiola/query-builder-vue    src/components/ (the primitives, render functions), composables/, utils/
                                               (the node store, render, primitive, memo-slot), one folder per subpath
 packages/react/     @fragiola/query-builder-react  src/components/ (the primitives), hooks/ (the part hooks),

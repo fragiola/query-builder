@@ -21,7 +21,7 @@ each framework has a thin adapter.
 | `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.8), the dev proxy, the docs and the repository's script tests | |
 
 Today `packages/core`, `packages/react`, `packages/vue`, `packages/angular`, `apps/playground`,
-`examples/shared`, `examples/react`, `examples/vue` and `site` exist.
+`examples/shared`, `examples/react`, `examples/vue`, `examples/angular` and `site` exist.
 
 ## Non-negotiable rules
 
@@ -439,7 +439,7 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
   and elbow radius, handle size, drop indicator, combinator case), the embed protocol, the manifest
   and loader generator, and every Playwright spec (smoke in every theme with axe, themes on computed
   styles, iframe and messages, `examples/<slug>.spec.ts`), run against each framework's embed.
-  `COMPLETE_FRAMEWORKS` is React and Vue today.
+  `COMPLETE_FRAMEWORKS` is React, Vue and Angular.
 - `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the fifteen examples
   (`src/examples/<slug>/`, README), `_kit/` (the demo's fields and labels, its queries, the
   announcements in words, the undo history, persistence: app policy as copyable code), Fragiola UI
@@ -453,6 +453,20 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
   runs unchanged against it, none skipped. TypeScript 6.0.3 and `vue-tsc` 3.3.14 in this app only
   (vue-tsc does not run on TypeScript 7); `packages/vue` is plain `.ts` and typechecks with
   TypeScript 7's `tsc`.
+- `examples/angular` (`examples-angular`, Epic #15, Issue #14; Calendar's Angular app): every
+  example id of examples/react as `src/examples/<slug>/index.ts` (the default-exported, OnPush
+  standalone component) with one sibling component file per React component, React's `styles.ts`
+  and framework-free modules copied (`tests/examples.test.ts` compares them), `_kit/` React's with
+  the package's name changed. The kit (`src/components`) is Calendar's Angular kit (directives and
+  components on native elements: `Button`, `Input`, `Field`, `Select`, `Checkbox`,
+  `SegmentedControl`, plus `Switch`, `Badge` and `Textarea` written here) wearing the React kit's
+  classes (`tests/vendored.test.ts`); the families, `cn` and the palettes are copies of
+  examples/react's vendored files. A component host that takes no box in its parent's layout (a
+  React fragment's place) is `host: { class: "contents" }`, Calendar's. A new model goes through a
+  signal on `[queryBuilderRoot]`: nothing remounts, so the React and Vue examples' focus restoring
+  is not needed. Angular drops whitespace-only text between elements: a space between inline
+  elements is `&ngsp;`. Every shared spec runs unchanged against it, none skipped. TypeScript 6.0.3
+  and `ngc` in this app (the Analog Vite plugin compiles it zoneless).
 - `apps/playground` (`pnpm dev`, port 5173): every example rendered in place with the themes, the
   dev-only scenarios (`src/scenarios/`: a 1,000-rule query) and the unstyled fixture
   (`fixtures/bare/`) its suite drives: the structure's keyboard (D8), drag and drop, focus kept
@@ -477,7 +491,7 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
 Epic #9, Issue #8 (from Calendar's `site/`, contract v1.8 per `../www/CONTRACT.md`):
 `pnpm site:export --base /query-builder --out <dir>` builds the packages and each framework's embed (under
 `/query-builder/embed/<framework>/`, with its `manifest.json`), copies `site/docs`, writes `project.json`
-(`frameworks: ["react", "vue"]`: Angular joins with its Epic) and `examples.json` (the three
+(`frameworks: ["react", "vue", "angular"]`) and `examples.json` (the three
 levels, the five themes with their CSS), then validates the output against the contract
 (`site/contract.ts`, the version read from `../www/CONTRACT.md` when checked out, pinned `1.8` in
 CI) and exits non-zero on any problem. `pnpm site:dev` serves the embed with hot reload on port 5198
@@ -486,12 +500,13 @@ behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<fra
 The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
 datatypes, validation, controls, composition, the primitive contract, keyboard and accessibility,
 performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo), the
-React primitives and hooks, the Vue primitives and composables (`api/vue.mdx`; every page with
-framework code has a `<Framework name="react">` and a `<Framework name="vue">` variant), and the core (model, commands — generated —, engine, JSON document,
-formats). `site/tests/contract.test.ts` validates the export in memory and the Epic's pages;
+React primitives and hooks, the Vue primitives and composables (`api/vue.mdx`), the Angular
+directives and injection functions (`api/angular.mdx`; every page with framework code has a
+`<Framework name="react">`, a `<Framework name="vue">` and a `<Framework name="angular">` variant),
+and the core (model, commands — generated —, engine, JSON document, formats). `site/tests/contract.test.ts` validates the export in memory and the Epic's pages;
 `site/tests/docs-reference.test.ts` fails when an export, a prop, a state field, a model or engine
-key, a format function or an example is missing from its page (its "the Vue reference" block: every
-export and part of the Vue package on `api/vue.mdx`). Not now: the registration in
+key, a format function or an example is missing from its page (its "the Vue reference" and "the Angular
+reference" blocks: every export and part of each package on `api/vue.mdx` and `api/angular.mdx`). Not now: the registration in
 `../www/projects.json` (fragiola/www#98).
 
 ## Budgets
@@ -596,6 +611,8 @@ apps/playground/    playground (private)      src/ (the shell, scenarios/), fixt
 examples/shared/    examples-shared (private) src/meta/, src/themes/, src/embed/, scripts/, e2e/, tests/
 examples/react/     examples-react (private)  src/examples/<slug>/ and _kit/, src/components/ (vendored Fragiola UI),
                                               src/embed/, scripts/vendor-fragiola.ts, tests/
+examples/angular/   examples-angular (private) src/examples/<slug>/ (index.ts, sibling components, React's styles.ts) and
+                                              _kit/, src/components/ (Calendar's Angular kit), src/embed/, tests/
 examples/vue/       examples-vue (private)    src/examples/<slug>/ (index.vue, sibling SFCs, React's styles.ts) and _kit/,
                                               src/components/ (the kit over Reka UI), src/embed/, tests/
 site/               site                      export.ts, dev.ts, dev-proxy.ts, contract.ts, sources.ts, project.json,

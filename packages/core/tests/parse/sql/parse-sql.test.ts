@@ -153,6 +153,12 @@ describe("parseSql", () => {
         ]);
     });
 
+    it("reads a quoted keyword as a column", () => {
+        expect(parseSql('"and" = 1').query?.query.rules[0]).toMatchObject({
+            field: "and",
+        });
+    });
+
     it("answers bad SQL with an issue and its offset, never a throw", () => {
         for (const [sql, issue] of [
             ["a = ", { message: "expected a value", at: 4 }],
@@ -164,6 +170,9 @@ describe("parseSql", () => {
             ["a IS 1", { message: "expected NULL", at: 5 }],
             ["a BETWEEN 1 OR 2", { message: "expected AND", at: 12 }],
             ["", { message: "expected a field", at: 0 }],
+            // a keyword is no column, unquoted
+            ["age > AND b = 1", { message: "expected a value", at: 6 }],
+            ["IN = 1", { message: "expected a field", at: 0 }],
         ] as const) {
             expect(parseSql(sql), sql).toEqual({
                 query: null,

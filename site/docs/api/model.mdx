@@ -1,0 +1,244 @@
+---
+title: Model
+description: createQueryBuilderModel and the model it returns - the five verbs, every get and is key, middleware, events, results and error codes.
+---
+
+The model holds one query and its configuration, with no DOM and no framework: it loads in plain
+Node, so a server validates, edits and formats queries with the same code as the browser. Its
+state is plain, frozen, JSON-shaped data. Every change is a [command](/docs/api/commands) run
+through its bus, and every question is a key on one of its verbs
+([the model and commands](/docs/concepts/commands)).
+
+```ts
+import { createQueryBuilderModel } from "@fragiola/query-builder";
+// or, in a React app, from "@fragiola/query-builder-react": the same function
+```
+
+## `createQueryBuilderModel`
+
+```ts
+function createQueryBuilderModel<T extends QueryBuilderTypes = QueryBuilderTypes>(
+    json: QueryDocumentJson<T>,
+    options: QueryBuilderOptions<T>,
+): QueryBuilderModel<T>;
+```
+
+Loads a [document](/docs/api/json-document) (`{ version: 1, query }`; ids may be missing, the model
+makes them) with your configuration. It throws a `QueryBuilderValidationError` with every issue
+when the document is invalid: check an untrusted document first with `validateQuery`.
+
+```ts title="model.ts"
+import { createQueryBuilderModel, type QueryBuilderTypes } from "@fragiola/query-builder";
+
+interface Types extends QueryBuilderTypes {
+    field: "firstName" | "age";
+    operator: "=" | "!=" | ">" | "<" | "contains";
+    combinator: "and" | "or";
+}
+
+export const model = createQueryBuilderModel<Types>(
+    {
+        version: 1,
+        query: {
+            type: "group",
+            combinator: "and",
+            rules: [{ type: "rule", field: "age", operator: ">", value: 30 }],
+        },
+    },
+    {
+        fields: [
+            { name: "firstName", datatype: "text", operators: ["=", "!=", "contains"] },
+            { name: "age", datatype: "number", operators: ["=", "!=", ">", "<"] },
+        ],
+        maxLevels: 3,
+    },
+);
+```
+
+[Max levels](/examples/max-levels) shows `maxLevels` refusing a group too deep.
+
+The registry (`Types`) narrows the document, the payloads and the controls to your names.
+
+### `QueryBuilderOptions`
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `fields` | `readonly FieldConfig<T>[]` | required | the fields a rule may use ([fields and datatypes](/docs/concepts/config-and-datatypes)) |
+| `operators` | `readonly OperatorConfig<T>[]` | | operators added to (or redefining) the built-in ones: `{ name, arity? }` |
+| `combinators` | `readonly T["combinator"][]` | `["and", "or"]` | the combinators a group may use |
+| `maxLevels` | `number` | no limit | the most levels of groups, the root's included |
+| `validator` | `(node: QueryNode<T>) => ValidationOutcome` | | checks every node (rules and groups), after its field's validator ([validation](/docs/concepts/validation)) |
+| `createId` | `() => string` | a counter (`n1`, `n2`, …) | makes the id of a new node; never called by a dry run |
+
+A `FieldConfig<T>` is `name`, `datatype` (`text`, `number`, `boolean`, `date`, `select`), and the
+optional `operators`, `values` (options, `FieldOption` or `FieldOptionGroup`), `valueSources`,
+`comparableFields`, `defaultValue` and `validator`, plus any key of yours (a `label`). A
+`ValidationOutcome` is a `boolean` or `{ valid, reasons? }`.
+
+## Members
+
+| member | signature | description |
+| --- | --- | --- |
+| `run` | `run(command, payload, options?: RunOptions): CommandResult` | runs a command; the only way the state changes |
+| `can` | `can(command, payload): boolean` | whether the command would succeed, changing nothing |
+| `check` | `check(command, payload): CommandResult` | what the command would return, changing nothing |
+| `get` | `get(key, payload?)` | a read ([`get` keys](#get-keys)) |
+| `is` | `is(key, payload?): boolean` | a yes-or-no question ([`is` keys](#is-keys)) |
+| `use` | `use(middleware: Middleware<T>): () => void` | adds a middleware; returns its removal |
+| `subscribe` | `subscribe(listener: (event: CommandEvent<T>) => void): () => void` | listens to every commit; returns the unsubscription |
+| `dispatch` | `dispatch(envelope: unknown, options?: RunOptions): CommandResult` | runs a command given as untrusted JSON (`{ command, payload }`), validated first |
+
+```ts
+const result = model.run("rule.add", { groupId: model.get("query").id, field: "firstName" });
+if (result.ok) model.run("rule.set-value", { ruleId: result.value.id, value: "Ada" });
+
+model.can("node.remove", { nodeId: model.get("query").id }); // false: the root group stays
+```
+
+`RunOptions` are `transient` (a step of a continuous gesture: an undo history skips it) and
+`meta` (free data, handed to middleware and listeners).
+
+A command never throws on bad input and a failed one leaves nothing behind: a batch whose later
+command fails commits none of it, and a dry run (`can`, `check`) undoes what it tried.
+
+## `get` keys
+
+| key | payload | result |
+| --- | --- | --- |
+| `query-json` | none | `QueryDocument<T>`: the document, `{ version: 1, query }`, for storage or a server |
+| `query` | none | `Group<T>`: the root group, the same object until a commit changes the query |
+| `node-by` | `{ id }` | `QueryNode<T> \| undefined`: a node by id |
+| `node-parent-by` | `{ nodeId }` | `Group<T> \| undefined`: its parent group (none for the root) |
+| `node-path-by` | `{ nodeId }` | `readonly number[] \| undefined`: its position from the root (`[0, 2]`) |
+| `group-children-ids-by` | `{ groupId }` | `readonly string[]`: a group's children ids, the same array while they are the same |
+| `rule-controls-by` | `{ ruleId }` | `RuleControls<T> \| undefined`: the state of a rule's controls ([below](#rulecontrols)) |
+| `validation` | none | `Readonly<Record<string, NodeValidation>>`: every node's validation, by id |
+| `validation-by` | `{ nodeId }` | `NodeValidation \| undefined`: one node's `{ valid, reasons }` |
+| `commands` | none | `readonly CommandSchemas[]`: each command's `name`, `payloadSchema` and `resultSchema` |
+| `part-attributes-by` | `{ part: PartName; nodeId? }` | `PartAttributes`: a part's attributes, to spread on its element |
+| `combinators` | none | `readonly T["combinator"][]`: the configured combinators |
+
+```ts
+const { valid, reasons } = model.get("validation-by", { nodeId: "n2" }) ?? { valid: true, reasons: [] };
+// reasons: the core's codes ("unknown-field", "unknown-operator", "invalid-value",
+// "unknown-combinator"), then your validators' reasons
+```
+
+[Validation](/examples/validation) shows the reasons next to each rule.
+
+A node's validation is memoised by its identity: an edit revalidates only the touched rule and its
+ancestors. Each group's validation is its own (its combinator, your `validator`), never its
+children's.
+
+`PartName` is one of `root`, `group`, `rules`, `item`, `rule`, `handle`, `combinator`, `not`,
+`field`, `operator`, `value-source`, `value` and `drop-indicator`. The adapters spread the
+engine's version of these attributes, which adds the view's state
+([engine](/docs/api/engine)).
+
+`describedCommands(model)` from `@fragiola/query-builder/command-descriptions` adds each command's
+description to `get("commands")`: ready to become an assistant's tools.
+
+## `is` keys
+
+| key | payload | true when |
+| --- | --- | --- |
+| `node-disabled` | `{ nodeId }` | the node or an ancestor is disabled |
+| `node-muted` | `{ nodeId }` | the node or an ancestor is muted (left out of the formats) |
+| `query-valid` | none | every node is valid |
+
+## `RuleControls`
+
+What `get("rule-controls-by", { ruleId })` gives, the same object while the rule, its lock and its
+validation are; the [part hooks](/docs/api/hooks#part-hooks) read their state from it.
+
+| field | type | description |
+| --- | --- | --- |
+| `disabled` | `boolean` | the rule or an ancestor is disabled: every control is |
+| `invalid` | `boolean` | the rule's validation failed |
+| `field` | `T["field"]` | the rule's field |
+| `fields` | `readonly T["field"][]` | the field control's options: every configured field |
+| `operator` | `T["operator"]` | the rule's operator |
+| `operators` | `readonly T["operator"][]` | the operator control's options: the field's operators |
+| `valueSource` | `ValueSource` | `value`, or `field` |
+| `valueSources` | `readonly ValueSource[]` | the field's value sources |
+| `value` | `JsonValue` | the rule's value |
+| `editor` | `ValueEditor` | the value control the datatype calls for (`none` for a null check) |
+| `arity` | `Arity` | how many values: 0, 1, 2 or `"n"` |
+| `options` | `readonly (FieldOption \| FieldOptionGroup)[]` | a select's options, or the fields a `field` value source may name |
+
+## Middleware
+
+A `Middleware<T>` is `(context: MiddlewareContext<T>, next: () => CommandResult) => CommandResult`.
+Middleware runs outermost first, around every command (each command of a batch too, and the dry
+runs of `can` and `check`); `next()` runs the rest and returns the result. A middleware may
+rewrite `context.payload` (the rewritten payload is validated again), return a result of its own,
+or refuse with `veto(message)`, a `vetoed` failure.
+
+```ts title="no-deep-groups.ts"
+import { type QueryBuilderModel, veto } from "@fragiola/query-builder";
+
+/** Groups only at the root: `group.add` anywhere else is vetoed. */
+export function groupsOnlyAtTheRoot(model: QueryBuilderModel) {
+    return model.use((context, next) => {
+        if (context.command === "group.add" && context.payload.groupId !== context.state.id) {
+            return veto("groups only at the root");
+        }
+        return next();
+    });
+}
+```
+
+`MiddlewareContext<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `command` | `CommandName` | the command; narrowing it narrows `payload` |
+| `payload` | `PayloadOf<C, T>` | its payload, rewritable |
+| `state` | `Group<T>` | the committed root, before this command |
+| `get` | `QueryBuilderModel<T>["get"]` | reads as the command sees them (inside a batch, after its previous commands) |
+| `meta` | `unknown` | the `meta` of `run`'s options |
+| `transient` | `boolean` | a step of a continuous gesture |
+| `dryRun` | `boolean` | `can`, `check` or a drag's hover: no side effects |
+
+A middleware that throws is a `middleware_error` failure, never an exception for the caller.
+
+## Events
+
+`subscribe` hears each commit once (a batch is one commit; a failed or dry command is none), with
+a `CommandEvent<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `command` | `string` | the command's name |
+| `payload` | `unknown` | its payload |
+| `result` | `unknown` | its result value |
+| `before` | `Group<T>` | the root group before the commit |
+| `after` | `Group<T>` | the root group after it |
+| `transient` | `boolean` | a step of a continuous gesture |
+| `meta` | `unknown` | the `meta` of `run`'s options |
+| `commands` | `readonly CommandEnvelope[]` | a batch's commands |
+
+## Results and errors
+
+`run`, `check` and `dispatch` return a `CommandResult<V>`: `{ ok: true, value }` or
+`{ ok: false, error }`. Most commands' `value` is a `NodeResult`, `{ id }`, the node they changed
+or made; `batch` gives `{ results }`. A `CommandError` is `code`, `message`, and the optional
+`path` (a JSON path into the payload) and `issues` (the payload's `ValidationIssue`s).
+
+| `CommandErrorCode` | when |
+| --- | --- |
+| `not_found` | no such command, or no node with the payload's id |
+| `refused` | the model refuses: a disabled node, `maxLevels`, the root group's removal, ungrouping a negated or muted group, a command run from a middleware while another runs |
+| `vetoed` | a middleware said no (`veto`) |
+| `invalid_payload` | the payload does not fit the command's JSON Schema, or a value does not fit its operator's arity |
+| `middleware_error` | a middleware threw |
+
+```ts
+const result = model.dispatch({ command: "rule.set-value", payload: {} });
+// { ok: false, error: { code: "invalid_payload", message: "/ruleId is required", path: "/ruleId", issues: [...] } }
+```
+
+The other types of the model's surface: `CommandMap` (every command's payload and result),
+`CommandName`, `PayloadOf<C, T>`, `ResultOf<C, T>`, `CommandEnvelope` (`{ command, payload? }`),
+`Placement` (`{ groupId, index }`, where `node.move` puts a node), `JsonValue`, `JsonSchema` and
+`ValidationIssue` (`{ path, message }`).

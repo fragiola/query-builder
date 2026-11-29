@@ -1,0 +1,55 @@
+---
+title: QueryBuilder.Not
+description: A group's negation as a toggle button with aria-pressed - a press runs group.set-not, and the label is yours.
+---
+
+`QueryBuilder.Not` is a toggle `button` for a group's negation: a press runs `group.set-not` with
+the opposite of its current value. A negated group is written as `NOT ( … )` in SQL, `$nor` in
+MongoDB and `!` in JsonLogic and CEL. Its label ("Not", an icon) is yours.
+
+## Behaviour
+
+- It follows the WAI-ARIA toggle button pattern: `aria-pressed` is `true` while the group is
+  negated, `false` otherwise, and Space and Enter press it as any `button`.
+- Disabled with its group.
+- An app that shows the negation another way (a checkbox, a menu item) runs
+  `model.run("group.set-not", { groupId, not })` from it, and reads `useGroup().state.not`.
+
+It renders `data-query-builder-part="not"`, `type="button"`, `aria-pressed`, `data-node-id` (the
+group), `disabled` and `data-disabled` with its group. The group itself carries `data-not`.
+
+## Usage
+
+```tsx title="group-header.tsx"
+import { QueryBuilder } from "@fragiola/query-builder-react";
+
+export function GroupHeader() {
+    return (
+        <div className="header">
+            <QueryBuilder.Not className={(state) => (state.not ? "not on" : "not")}>NOT</QueryBuilder.Not>
+            <QueryBuilder.Combinator>AND / OR</QueryBuilder.Combinator>
+        </div>
+    );
+}
+```
+
+`[aria-pressed="true"]` is the selector for its pressed look.
+
+## Props
+
+The button's own props (`NotProps`). It also takes the [common props](/docs/api/root#common-props)
+and every `button` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group` | the group |
+| `children` | `ReactNode` | | its label ("Not"): yours |
+
+## State
+
+What `className`, `style` and `render` receive (`NotState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `not` | `boolean` | the group is negated |
+| `disabled` | `boolean` | the group is disabled |

@@ -1,0 +1,220 @@
+---
+title: Formatting and parsing
+description: Write a query as SQL, MongoDB, JsonLogic or CEL, and read SQL, JsonLogic or MongoDB back into a document, with pure functions that need no model.
+---
+
+A query is a JSON document, so turning it into something a database or a rules engine runs is a
+function of that document. The package ships four formatters and three parsers, each on its own
+subpath: an app bundles only the ones it imports, and the root entry carries none of them. They
+are pure functions of the document and the fields: they need no model, no React and no DOM, so the
+same call runs in a component, a server route or a worker.
+
+What to run, where to send it, and what to do with what was left out stays **yours**.
+
+| function | subpath | gives |
+| --- | --- | --- |
+| `formatSql` | `/format/sql` | `{ sql, params, skipped }`: a parameterized `WHERE` clause ([SQL safety](/docs/guides/sql-safety)) |
+| `formatMongoDb` | `/format/mongodb` | `{ query, skipped }`: a MongoDB filter for `find` |
+| `formatJsonLogic` | `/format/jsonlogic` | `{ logic, skipped }`: a JsonLogic rule |
+| `formatCel` | `/format/cel` | `{ cel, skipped }`: a CEL expression |
+| `parseSql` | `/parse/sql` | `{ query, issues }` from a `WHERE` clause |
+| `parseJsonLogic` | `/parse/jsonlogic` | `{ query, issues }` from a JsonLogic rule |
+| `parseMongoDb` | `/parse/mongodb` | `{ query, issues }` from a MongoDB filter |
+
+Every option and result field is on [Formatters and parsers](/docs/api/formats).
+
+## Importing a format
+
+In a React app, import from the adapter's subpaths. They re-export the core's, so a server that
+never renders imports the very same functions from `@fragiola/query-builder`:
+
+```ts title="client.ts"
+import { formatMongoDb } from "@fragiola/query-builder-react/format/mongodb";
+import { formatSql } from "@fragiola/query-builder-react/format/sql";
+import { parseSql } from "@fragiola/query-builder-react/parse/sql";
+```
+
+```ts title="server.ts"
+import { formatSql } from "@fragiola/query-builder/format/sql";
+import type { QueryDocument } from "@fragiola/query-builder";
+```
+
+## Writing a query
+
+A formatter takes the document (`model.get("query-json")`, or its root group
+`model.get("query")`) and the fields of your configuration. The fields decide what is written: a
+rule on a field you did not list is left out, and a number field's numeric strings are written as
+numbers.
+
+```ts title="formats.ts"
+import type { FieldConfig, QueryDocument } from "@fragiola/query-builder";
+import { formatCel } from "@fragiola/query-builder/format/cel";
+import { formatJsonLogic } from "@fragiola/query-builder/format/jsonlogic";
+import { formatMongoDb } from "@fragiola/query-builder/format/mongodb";
+
+const fields: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+    { name: "plan", datatype: "select", values: [{ value: "pro" }, { value: "team" }] },
+];
+
+export function formats(document: QueryDocument) {
+    const mongo = formatMongoDb(document, { fields });
+    const logic = formatJsonLogic(document, { fields });
+    const cel = formatCel(document, { fields });
+    return { mongo: mongo.query, logic: logic.logic, cel: cel.cel };
+}
+```
+
+For `age > "30" AND (plan = "pro" OR firstName starts with "O'Br")`, that gives:
+
+```json title="MongoDB"
+{ "$and": [{ "age": { "$gt": 30 } }, { "$or": [{ "plan": { "$eq": "pro" } }, { "firstName": { "$regex": "^O'Br" } }] }] }
+```
+
+```json title="JsonLogic"
+{ "and": [{ ">": [{ "var": "age" }, 30] }, { "or": [{ "==": [{ "var": "plan" }, "pro"] }, { "==": [{ "substr": [{ "var": "firstName" }, 0, 4] }, "O'Br"] }] }] }
+```
+
+```text title="CEL"
+age > 30 && (plan == "pro" || firstName.startsWith("O'Br"))
+```
+
+Each format writes its own idioms: MongoDB a negated group as `$nor`, text operators as escaped,
+anchored regexes and a field compared with another field as `$expr`; JsonLogic only its standard
+operations, so any JsonLogic engine runs it; CEL method calls for text and double-quoted strings
+with CEL's escapes. An empty group matches every row in SQL (`1 = 1`) and every document in
+MongoDB (`{}`); in JsonLogic and CEL it is its combinator's identity, `true` for `and` and `false`
+for `or`.
+
+<Example id="export-formats" />
+
+## What is left out: `skipped`
+
+A formatter never throws. What it cannot write is left out, and listed in `skipped` with the
+node's id and the reason:
+
+| reason | the node |
+| --- | --- |
+| `unknown-field` | its field is not in `fields` (or, compared with another field, that one is not) |
+| `unknown-operator` | the format has no form for its operator |
+| `invalid-value` | its value does not fit the operator (a `between` without two bounds) |
+| `unknown-combinator` | the format has no form for its group's combinator |
+
+```ts
+const { sql, params, skipped } = formatSql(document, { fields });
+if (skipped.length > 0) {
+    // the query ran without them: tell the user, or refuse to run it
+    console.warn(skipped.map(({ nodeId, reason }) => `${nodeId}: ${reason}`));
+}
+```
+
+Muted nodes (`muted: true`, set with `node.set-muted`) are skipped silently: muting is how a user
+keeps a rule on screen while taking it out of the query, so they are not in `skipped`. A muted
+group takes its whole subtree out.
+
+## Reading a query back
+
+A parser takes the text (or the parsed JSON) and gives `{ query, issues }`. `query` is a document
+without ids, ready for `createQueryBuilderModel`, which makes them; when the input cannot be read,
+`query` is `null` and `issues` says why, `at` a character offset in SQL or a JSON path in
+JsonLogic and MongoDB. A parser never throws either.
+
+```ts title="load-sql.ts"
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    type QueryBuilderModel,
+    QueryBuilderValidationError,
+} from "@fragiola/query-builder-react";
+import { parseSql } from "@fragiola/query-builder-react/parse/sql";
+
+const fields: readonly FieldConfig[] = [
+    { name: "age", datatype: "number" },
+    { name: "plan", datatype: "select", values: [{ value: "pro" }, { value: "team" }] },
+];
+
+/** A new model from a WHERE clause, or the messages that kept the old one. */
+export function loadSql(text: string): QueryBuilderModel | string[] {
+    const { query, issues } = parseSql(text);
+    if (!query) return issues.map((issue) => `${issue.message} at ${issue.at}`);
+    try {
+        return createQueryBuilderModel(query, { fields });
+    } catch (error) {
+        if (error instanceof QueryBuilderValidationError) {
+            return error.issues.map((issue) => `${issue.path} ${issue.message}`);
+        }
+        throw error;
+    }
+}
+```
+
+`parseSql("age > 30 AND (plan = 'pro' OR plan = 'team')")` gives a root `and` group with a rule and
+a nested `or` group; `parseSql("age >> 30")` gives `query: null` and
+`[{ message: "expected a value", at: 5 }]`.
+
+A parser knows its language, not your fields: a column you have no field for is read as a rule on
+that field. The model loads it (validation marks it `unknown-field`, it never blocks), so check the
+fields yourself when a stranger's text is the input, as the example below does.
+
+A keyword (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS`, `ESCAPE`) is a column only when
+quoted: `age > AND` is an issue, `"in" = 1` a rule on the field `in`.
+
+Parsers read a negation of a single rule as its opposite operator (`NOT age = 30` is
+`age != 30`) and `NOT ( … )` as a negated group. `parseSql` reads the placeholders of a
+parameterized clause from its `params` option, so `parseSql(sql, { params })` reads back what
+`formatSql` wrote.
+
+## Loading a parsed document
+
+The model is the app's, and it has no command that replaces its whole query: loading a parsed
+document creates a **new model**, which you hand to `QueryBuilder.Root`. A new model identity is a
+new query builder: every part renders again.
+
+```tsx title="import-sql.tsx"
+import { QueryBuilder, type QueryBuilderModel } from "@fragiola/query-builder-react";
+import { useState } from "react";
+import { loadSql } from "./load-sql";
+
+export function ImportSql({ initial }: { initial: QueryBuilderModel }) {
+    const [model, setModel] = useState(initial);
+    const [issues, setIssues] = useState<string[]>([]);
+    return (
+        <QueryBuilder.Root model={model}>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const text = new FormData(event.currentTarget).get("sql");
+                    const loaded = loadSql(String(text ?? ""));
+                    if (Array.isArray(loaded)) setIssues(loaded);
+                    else {
+                        setIssues([]);
+                        setModel(loaded);
+                    }
+                }}
+            >
+                <textarea name="sql" aria-label="SQL WHERE clause" />
+                <button type="submit">Load</button>
+                {issues.length > 0 ? <p role="alert">{issues.join("; ")}</p> : null}
+            </form>
+            {/* your QueryBuilder.Group and its rules */}
+        </QueryBuilder.Root>
+    );
+}
+```
+
+<Example id="import-sql" />
+
+## Round trips
+
+A format and its parser agree: what `formatSql`, `formatJsonLogic` or `formatMongoDb` writes,
+`parseSql`, `parseJsonLogic` or `parseMongoDb` reads back as the same structure (without the ids,
+the skipped nodes and the muted ones). SQL and CEL parenthesize a group only among siblings, so a
+round trip keeps the text as written. A `between`'s numeric bounds are sorted ascending unless
+`preserveOrder: true`.
+
+```ts
+const { sql, params } = formatSql(model.get("query-json"), { fields, dialect: "postgres" });
+const { query } = parseSql(sql, { params, dialect: "postgres" });
+// query: the same groups and rules, ready for createQueryBuilderModel
+```

@@ -1,0 +1,167 @@
+{
+    "sections": [
+        {
+            "label": "Getting started",
+            "pages": [
+                {
+                    "label": "Introduction",
+                    "path": "getting-started/introduction"
+                },
+                {
+                    "label": "Installation",
+                    "path": "getting-started/installation"
+                },
+                {
+                    "label": "Your first query builder",
+                    "path": "getting-started/first-query-builder"
+                },
+                {
+                    "label": "Accessible names",
+                    "path": "getting-started/accessible-names"
+                }
+            ]
+        },
+        {
+            "label": "Concepts",
+            "collapsible": true,
+            "pages": [
+                {
+                    "label": "The query document",
+                    "path": "concepts/document"
+                },
+                {
+                    "label": "The model and commands",
+                    "path": "concepts/commands"
+                },
+                {
+                    "label": "Fields, operators and datatypes",
+                    "path": "concepts/config-and-datatypes"
+                },
+                {
+                    "label": "Validation",
+                    "path": "concepts/validation"
+                },
+                {
+                    "label": "Controls",
+                    "path": "concepts/controls"
+                },
+                {
+                    "label": "Composition",
+                    "path": "concepts/composition"
+                },
+                {
+                    "label": "The primitive contract",
+                    "path": "concepts/primitive-contract"
+                },
+                {
+                    "label": "Keyboard and accessibility",
+                    "path": "concepts/keyboard-and-accessibility"
+                },
+                {
+                    "label": "Performance",
+                    "path": "concepts/performance"
+                }
+            ]
+        },
+        {
+            "label": "Guides",
+            "collapsible": true,
+            "pages": [
+                {
+                    "label": "Formatting and parsing",
+                    "path": "guides/formatting-and-parsing"
+                },
+                {
+                    "label": "SQL safety",
+                    "path": "guides/sql-safety"
+                },
+                {
+                    "label": "Drag and drop",
+                    "path": "guides/drag-and-drop"
+                },
+                {
+                    "label": "Persistence and undo",
+                    "path": "guides/persistence-and-undo"
+                }
+            ]
+        },
+        {
+            "label": "API: primitives (@fragiola/query-builder-react)",
+            "collapsible": true,
+            "pages": [
+                {
+                    "label": "Root",
+                    "path": "api/root"
+                },
+                {
+                    "label": "Group",
+                    "path": "api/group"
+                },
+                {
+                    "label": "Rules",
+                    "path": "api/rules"
+                },
+                {
+                    "label": "Rule",
+                    "path": "api/rule"
+                },
+                {
+                    "label": "Handle",
+                    "path": "api/handle"
+                },
+                {
+                    "label": "Combinator",
+                    "path": "api/combinator"
+                },
+                {
+                    "label": "Not",
+                    "path": "api/not"
+                },
+                {
+                    "label": "DropIndicator",
+                    "path": "api/drop-indicator"
+                },
+                {
+                    "label": "Hooks",
+                    "path": "api/hooks"
+                }
+            ]
+        },
+        {
+            "label": "API: core (@fragiola/query-builder)",
+            "collapsible": true,
+            "pages": [
+                {
+                    "label": "Model",
+                    "path": "api/model"
+                },
+                {
+                    "label": "Commands",
+                    "path": "api/commands"
+                },
+                {
+                    "label": "Engine",
+                    "path": "api/engine"
+                },
+                {
+                    "label": "JSON document",
+                    "path": "api/json-document"
+                },
+                {
+                    "label": "Formatters and parsers",
+                    "path": "api/formats"
+                }
+            ]
+        },
+        {
+            "label": "More",
+            "pages": [
+                {
+                    "label": "Found a problem?",
+                    "href": "https://github.com/fragiola/query-builder/issues",
+                    "external": true
+                }
+            ]
+        }
+    ]
+}

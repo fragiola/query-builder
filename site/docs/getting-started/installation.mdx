@@ -1,0 +1,114 @@
+---
+title: Installation
+description: Install the React package, which brings the core and re-exports it, and import each format, parser and feature from its own entry.
+---
+
+A React app installs one package, `@fragiola/query-builder-react`. It depends on the core
+`@fragiola/query-builder` (at the exact same version) and re-exports all of it: the
+`QueryBuilder.*` primitives, the part hooks, the model and every core type come from the same
+import.
+
+## Install the package
+
+<Tabs items={["pnpm", "npm", "yarn"]}>
+    <Tab value="pnpm">
+        ```sh
+        pnpm add @fragiola/query-builder-react
+        ```
+    </Tab>
+    <Tab value="npm">
+        ```sh
+        npm install @fragiola/query-builder-react
+        ```
+    </Tab>
+    <Tab value="yarn">
+        ```sh
+        yarn add @fragiola/query-builder-react
+        ```
+    </Tab>
+</Tabs>
+
+`react` and `react-dom` (`^19`) are peer dependencies: your app provides them. The package has no
+other runtime dependency, and ships ES modules only, with their type declarations.
+
+## Import the parts
+
+The primitives are one namespace, `QueryBuilder`; the hooks, the model and every core type are
+named exports of the same package:
+
+```tsx
+import {
+    createQueryBuilderModel,
+    QueryBuilder,
+    type QueryDocumentJson,
+    useRuleField,
+    useRuleOperator,
+    useRuleValue,
+} from "@fragiola/query-builder-react";
+```
+
+## Import a format or a feature from its entry
+
+What not every query builder needs lives on its own entry, so an app that never writes SQL never
+ships the SQL formatter. Each entry of the React package re-exports the core's entry of the same
+name (`@fragiola/query-builder/format/sql`, …), and `/drag-and-drop` adds the `DropIndicator`
+primitive:
+
+| entry | exports |
+| --- | --- |
+| `@fragiola/query-builder-react/drag-and-drop` | `dragAndDrop()`, `DropIndicator` |
+| `@fragiola/query-builder-react/format/sql` | `formatSql` |
+| `@fragiola/query-builder-react/format/mongodb` | `formatMongoDb` |
+| `@fragiola/query-builder-react/format/jsonlogic` | `formatJsonLogic` |
+| `@fragiola/query-builder-react/format/cel` | `formatCel` |
+| `@fragiola/query-builder-react/parse/sql` | `parseSql` |
+| `@fragiola/query-builder-react/parse/jsonlogic` | `parseJsonLogic` |
+| `@fragiola/query-builder-react/parse/mongodb` | `parseMongoDb` |
+| `@fragiola/query-builder-react/command-descriptions` | `describedCommands`, `commandDescriptions` |
+
+```tsx
+import {
+    DropIndicator,
+    dragAndDrop,
+} from "@fragiola/query-builder-react/drag-and-drop";
+import { formatSql } from "@fragiola/query-builder-react/format/sql";
+
+const FEATURES = [dragAndDrop()];
+```
+
+[Formatting and parsing](/docs/guides/formatting-and-parsing) and
+[Drag and drop](/docs/guides/drag-and-drop) show each one at work.
+
+## Without a framework
+
+The core is published on its own as `@fragiola/query-builder`, for code that renders nothing: a
+server that loads a saved query and writes it to SQL, a script, a test.
+
+```sh
+pnpm add @fragiola/query-builder
+```
+
+```ts
+import { createQueryBuilderModel } from "@fragiola/query-builder";
+import { formatSql } from "@fragiola/query-builder/format/sql";
+```
+
+An app never needs it: it comes with the React package. The framework-neutral snippets of these
+docs (the model, the commands, the formats) import from the core; in an app, the same names come
+from `@fragiola/query-builder-react`.
+
+## What each entry costs
+
+Each entry has a size budget (minified and gzipped) that the build gates, and an entry costs
+nothing until it is imported:
+
+| entry | budget |
+| --- | --- |
+| core root (`@fragiola/query-builder`) | 7 KB |
+| React root (`@fragiola/query-builder-react`) | 4 KB |
+| `/drag-and-drop` | 2.5 KB, plus 1 KB for the React part |
+| `/format/sql` | 2 KB |
+| `/format/mongodb`, `/format/jsonlogic`, `/format/cel` | 1.5 KB each |
+| `/parse/sql` | 4 KB |
+| `/parse/jsonlogic`, `/parse/mongodb` | 1.5 KB each |
+| `/command-descriptions` | 1 KB |

@@ -55,15 +55,13 @@
         {
             "name": "react root",
             "entry": "packages/react/dist/index.js",
-            "maxBytes": 4096,
-            "pending": "the React Epic (#9)"
+            "maxBytes": 4096
         },
         {
             "name": "react /drag-and-drop",
             "entry": "packages/react/dist/drag-and-drop.js",
             "over": "packages/react/dist/index.js",
-            "maxBytes": 1024,
-            "pending": "the React Epic (#9)"
+            "maxBytes": 1024
         },
         {
             "name": "vue root",

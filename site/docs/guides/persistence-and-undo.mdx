@@ -1,0 +1,288 @@
+---
+title: Persistence and undo
+description: Save the query on every commit, restore it into a new model, and undo or redo with a small history you copy into your app.
+---
+
+Where a query is saved, when, and what counts as one step to undo are decisions of the app, so the
+package ships no persistence and no history: it gives the pieces they are built from. Every change
+is a commit you can hear (`model.subscribe`), the document is one read
+(`model.get("query-json")`), and a model loads any document it is given. The two files below are
+the examples' app code (`_kit/persist.ts` and `_kit/undo.ts`): copy them and change them freely.
+
+## The model is the app's
+
+`QueryBuilder.Root` takes a `model` that your app creates once (with `useState`), and there is no
+controlled `query` prop. The model has no command that replaces its whole query, and building a
+new model for every change would remount every part, losing the focus and re-rendering the whole
+builder for a keystroke. So the model holds the query, and the app:
+
+- **reads** it with `model.get("query-json")` (or `model.get("query")`, the root group, whose
+  identity changes only when a commit changes the query);
+- **hears** every change with `model.subscribe(listener)`;
+- **replaces** it by creating a new model from a document and handing that one to the root: a
+  new model identity is a new query builder.
+
+## Saving on every commit
+
+```ts title="persist.ts"
+import type { QueryBuilderModel, QueryDocumentJson } from "@fragiola/query-builder-react";
+import { validateQuery } from "@fragiola/query-builder-react";
+
+/** The saved document under `key`, or undefined: nothing saved, storage blocked, a bad document. */
+export function restoreQuery(key: string): QueryDocumentJson | undefined {
+    try {
+        const text = window.localStorage.getItem(key);
+        if (text === null) return undefined;
+        const json: unknown = JSON.parse(text);
+        return validateQuery(json).length === 0 ? (json as QueryDocumentJson) : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Saves the model's document under `key` (storage blocked: nothing). */
+export function saveQuery(key: string, model: QueryBuilderModel): void {
+    try {
+        window.localStorage.setItem(key, JSON.stringify(model.get("query-json")));
+    } catch {
+        // private mode or a full storage: the query stays on screen, unsaved
+    }
+}
+
+/** Forgets the saved document under `key`. */
+export function forgetQuery(key: string): void {
+    try {
+        window.localStorage.removeItem(key);
+    } catch {
+        // storage blocked: nothing was saved
+    }
+}
+
+/** Saves the model's document under `key` after every commit; returns the unsubscription. */
+export function persistQuery(key: string, model: QueryBuilderModel): () => void {
+    return model.subscribe(() => saveQuery(key, model));
+}
+```
+
+`validateQuery` checks a stored document before it is loaded, so a document from an older version
+of your app, or edited by hand, falls back to the default instead of throwing a
+`QueryBuilderValidationError`. A server instead of `localStorage` is the same shape: send
+`model.get("query-json")` from the listener (debounced if you like), and load what it returns.
+
+## Restoring into a new model
+
+The saved document is the model's starting point. A reset, or a document loaded from elsewhere,
+is a new model in the same state:
+
+```tsx title="saved-query.tsx"
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-react";
+import { useEffect, useState } from "react";
+import { forgetQuery, persistQuery, restoreQuery } from "./persist";
+
+const KEY = "my-app:query";
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const EMPTY: QueryDocumentJson = {
+    version: 1,
+    query: { type: "group", combinator: "and", rules: [] },
+};
+
+const create = (json: QueryDocumentJson) => createQueryBuilderModel(json, { fields: FIELDS });
+
+export function SavedQuery() {
+    const [model, setModel] = useState(() => create(restoreQuery(KEY) ?? EMPTY));
+    // every commit of this model is saved; a new model is saved from then on
+    useEffect(() => persistQuery(KEY, model), [model]);
+    return (
+        <QueryBuilder.Root model={model}>
+            <button
+                type="button"
+                onClick={() => {
+                    forgetQuery(KEY);
+                    setModel(create(EMPTY));
+                }}
+            >
+                Reset
+            </button>
+            {/* your QueryBuilder.Group and its rules */}
+        </QueryBuilder.Root>
+    );
+}
+```
+
+A loaded document keeps its ids, so the nodes of the new model are the same nodes: an app that
+remembers a node by id (the focus, a selection of its own) finds it again.
+
+<Example id="controlled-and-persistence" />
+
+## Undo and redo
+
+A history keeps, at each commit, the query before it (`event.before`, the root group). Undo loads
+that query into a new model, the way a restore does, and the app renders the history's current
+model. Two choices of the app are written in it:
+
+- a step of a continuous gesture (`event.transient`) is no step of the history;
+- the keystrokes typed into one value are one step: a `rule.set-value` on the rule the last step
+  already typed into joins it.
+
+```ts title="undo.ts"
+import type {
+    CommandEvent,
+    Group,
+    QueryBuilderModel,
+    QueryDocument,
+} from "@fragiola/query-builder-react";
+
+/** What an UndoHistory shows: the same object until something changes. */
+export interface UndoSnapshot {
+    /** the model to render: undo and redo load a new one */
+    readonly model: QueryBuilderModel;
+    readonly canUndo: boolean;
+    readonly canRedo: boolean;
+    /** the commands undo goes back through, the next one last */
+    readonly undoSteps: readonly string[];
+}
+
+interface Step {
+    readonly command: string;
+    /** the rule a value edit typed into: the next keystroke in it joins this step */
+    readonly ruleId?: string;
+    readonly query: Group;
+}
+
+export class UndoHistory {
+    private model: QueryBuilderModel;
+    private readonly create: (document: QueryDocument) => QueryBuilderModel;
+    private undoBuffer: Step[] = [];
+    private redoBuffer: Step[] = [];
+    private stop: () => void;
+    private readonly listeners = new Set<() => void>();
+    private snapshot: UndoSnapshot;
+
+    constructor(model: QueryBuilderModel, create: (document: QueryDocument) => QueryBuilderModel) {
+        this.model = model;
+        this.create = create;
+        this.stop = model.subscribe(this.onCommit);
+        this.snapshot = this.createSnapshot();
+    }
+
+    undo() {
+        this.swap(this.undoBuffer, this.redoBuffer);
+    }
+
+    redo() {
+        this.swap(this.redoBuffer, this.undoBuffer);
+    }
+
+    /** The current state, the same object until it changes (bound, for useSyncExternalStore). */
+    getSnapshot = (): UndoSnapshot => this.snapshot;
+
+    /** Calls `listener` whenever the snapshot changes; returns its remover (bound). */
+    subscribe = (listener: () => void): (() => void) => {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    };
+
+    private readonly onCommit = (event: CommandEvent) => {
+        // a step of a continuous gesture is not a step of the history
+        if (event.transient) return;
+        const ruleId =
+            event.command === "rule.set-value"
+                ? (event.payload as { ruleId: string }).ruleId
+                : undefined;
+        const last = this.undoBuffer.at(-1);
+        // typing in one value is one step: the step before the first keystroke stays
+        if (!(ruleId && last?.ruleId === ruleId && this.redoBuffer.length === 0)) {
+            this.undoBuffer.push({ command: event.command, ruleId, query: event.before });
+        }
+        this.redoBuffer = [];
+        this.changed();
+    };
+
+    private swap(from: Step[], to: Step[]) {
+        const step = from.pop();
+        if (!step) return;
+        to.push({ command: step.command, query: this.model.get("query") });
+        this.stop();
+        this.model = this.create({ version: 1, query: step.query });
+        this.stop = this.model.subscribe(this.onCommit);
+        this.changed();
+    }
+
+    private changed() {
+        this.snapshot = this.createSnapshot();
+        for (const listener of [...this.listeners]) listener();
+    }
+
+    private createSnapshot(): UndoSnapshot {
+        return {
+            model: this.model,
+            canUndo: this.undoBuffer.length > 0,
+            canRedo: this.redoBuffer.length > 0,
+            undoSteps: this.undoBuffer.map((step) => step.command),
+        };
+    }
+}
+```
+
+The app renders the history's model, read with `useSyncExternalStore`; only the components that
+read the snapshot (the buttons, a list of steps) render again on a commit:
+
+```tsx title="undoable-query.tsx"
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-react";
+import { useState, useSyncExternalStore } from "react";
+import { UndoHistory } from "./undo";
+
+const FIELDS: readonly FieldConfig[] = [{ name: "age", datatype: "number" }];
+const create = (document: QueryDocumentJson) => createQueryBuilderModel(document, { fields: FIELDS });
+
+export function UndoableQuery({ initial }: { initial: QueryDocumentJson }) {
+    const [history] = useState(() => new UndoHistory(create(initial), create));
+    const model = useSyncExternalStore(history.subscribe, () => history.getSnapshot().model);
+    return (
+        <QueryBuilder.Root model={model}>
+            <HistoryButtons history={history} />
+            {/* your QueryBuilder.Group and its rules */}
+        </QueryBuilder.Root>
+    );
+}
+
+function HistoryButtons({ history }: { history: UndoHistory }) {
+    const { canUndo, canRedo } = useSyncExternalStore(history.subscribe, history.getSnapshot);
+    return (
+        <div>
+            <button type="button" disabled={!canUndo} onClick={() => history.undo()}>
+                Undo
+            </button>
+            <button type="button" disabled={!canRedo} onClick={() => history.redo()}>
+                Redo
+            </button>
+        </div>
+    );
+}
+```
+
+The nodes of the model an undo creates keep their ids, so the app can put the focus back on the
+control that had it: the example below notes the focused control's node id and `aria-label`
+before the undo, and focuses the same one in the new model. It also takes Ctrl+Z, Ctrl+Shift+Z
+and Ctrl+Y on the root, calling `preventDefault` so the browser's own undo of an input does not
+edit around the model.
+
+<Example id="undo-redo" />
+
+## Persistence and undo together
+
+Both listen to the model. Save from the history's model (`persistQuery(KEY, model)` in an effect
+on the model the snapshot gives), and an undo is saved like any other change: the new model is
+saved on its first commit, or save it at once from the history's `subscribe`.

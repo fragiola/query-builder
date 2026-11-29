@@ -1,0 +1,338 @@
+---
+title: Hooks
+description: The React hooks - the model and the engine, a group's and a rule's state, and the part hooks that make your own elements a rule's controls.
+---
+
+The hooks work inside a `QueryBuilder.Root`. Each one reads its node only and re-renders only when
+what it gives changes, so a component that calls one renders for its own node's edits and nothing
+else. There are three kinds:
+
+- **the context hook**, `useQueryBuilder`: the model and the engine, for your own buttons;
+- **node hooks**, `useGroup` and `useRule`: `{ state, props }`, a node's state and its element's
+  attributes, for a node you render without `QueryBuilder.Group` or `QueryBuilder.Rule`;
+- **part hooks** (the controls), `useRuleField`, `useRuleOperator`, `useRuleValue`,
+  `useRuleValueSource` and `useGroupCombinator`: `{ state, props, set }` for your own element
+  ([controls](/docs/concepts/controls)).
+
+A hook's id argument defaults to the enclosing node (the `QueryBuilder.Group` or
+`QueryBuilder.Rule` it is inside, or the item of a `QueryBuilder.Rules`), else the root group.
+Pass your registry as a type argument (`useRuleField<Types>()`): a child cannot infer the root's
+types through context.
+
+## `useQueryBuilder`
+
+```ts
+function useQueryBuilder<T extends QueryBuilderTypes = QueryBuilderTypes, F extends readonly AnyFeature[] = []>(): UseQueryBuilderResult<T, F>;
+```
+
+The enclosing root's model and engine (`UseQueryBuilderResult<T, F>`). It subscribes to nothing:
+the component re-renders only for its own reasons.
+
+| field | type | description |
+| --- | --- | --- |
+| `model` | `QueryBuilderModel<T>` | the [model](/docs/api/model): `run`, `can`, `get`, … |
+| `engine` | `QueryBuilderEngine<T, F>` | the [engine](/docs/api/engine): `run("focus", …)`, the features' keys |
+
+```tsx title="add-rule.tsx"
+import { useGroup, useQueryBuilder } from "@fragiola/query-builder-react";
+
+export function AddRule() {
+    const { model } = useQueryBuilder();
+    const { state } = useGroup();
+    const payload = { groupId: state.nodeId };
+    return (
+        <button
+            type="button"
+            disabled={!model.can("rule.add", payload)}
+            onClick={() => model.run("rule.add", payload)}
+        >
+            Add rule
+        </button>
+    );
+}
+```
+
+`model.can` asks without changing anything: a disabled group, or one at `maxLevels` for
+`group.add`, answers false.
+
+## `useGroup`
+
+```ts
+function useGroup<T extends QueryBuilderTypes = QueryBuilderTypes>(groupId?: string): UseGroupResult<T>;
+```
+
+A group's state and its element's attributes (`UseGroupResult<T>`). It re-renders only when what
+it shows changes, never for an edit inside the group.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `groupId` | `string` | the enclosing node, else the root group | the group |
+
+| field | type | description |
+| --- | --- | --- |
+| `state` | `GroupState<T>` | the fields below |
+| `props` | `PartAttributes` | the group's attributes (`role="group"`, `data-*`): spread them on your element |
+
+`GroupState<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the group's id |
+| `path` | `string` | its place from the root: `/` for the root, `/0/2` |
+| `level` | `number` | how deep it is: 1 for the root |
+| `combinator` | `T["combinator"]` | its combinator |
+| `not` | `boolean` | it is negated |
+| `disabled` | `boolean` | it or an ancestor is disabled: it refuses edits |
+| `muted` | `boolean` | it or an ancestor is muted: the formats leave it out |
+| `invalid` | `boolean` | its own validation failed |
+
+```tsx
+import { useGroup } from "@fragiola/query-builder-react";
+import type { ReactNode } from "react";
+
+function GroupFieldset({ groupId, children }: { groupId?: string; children: ReactNode }) {
+    const { state, props } = useGroup(groupId);
+    return (
+        <fieldset {...props} aria-label={`Group at level ${state.level}`} disabled={state.disabled}>
+            {children}
+        </fieldset>
+    );
+}
+```
+
+## `useRule`
+
+```ts
+function useRule(ruleId?: string): UseRuleResult;
+```
+
+A rule's state and its element's attributes (`UseRuleResult`). Its controls are separate part
+hooks: editing a value re-renders the value control only, not the component calling `useRule`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `ruleId` | `string` | the enclosing node | the rule |
+
+| field | type | description |
+| --- | --- | --- |
+| `state` | `RuleState` | the fields below |
+| `props` | `PartAttributes` | the rule's attributes (`data-*`): spread them on your element |
+
+`RuleState`:
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the rule's id |
+| `path` | `string` | its place from the root: `/0/2` |
+| `disabled` | `boolean` | it or an ancestor is disabled |
+| `muted` | `boolean` | it or an ancestor is muted |
+| `invalid` | `boolean` | its validation failed |
+
+## Part hooks
+
+Each control hook gives a `ControlResult<S, V>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `state` | `S` | what the control shows: its value, its options, `disabled` |
+| `props` | `{ disabled, "aria-invalid"?, … }` | the part's attributes and `disabled` (and `aria-invalid` on the value): spread them on your element |
+| `set` | `(value: V) => void` | runs the control's command with a new value (refused, and ignored, when disabled); stable per node |
+
+`props` carries no `value` and no `onChange`: how your element holds a value (a number input, two
+inputs for a between, a multiselect) is yours. Spread `props` first, then your own handlers and
+your accessible name. [The basic example](/examples/basic) wires a field, an operator and a value
+this way.
+
+## `useRuleField`
+
+```ts
+function useRuleField<T extends QueryBuilderTypes = QueryBuilderTypes>(ruleId?: string): ControlResult<RuleFieldState<T>, T["field"]>;
+```
+
+The field control of a rule: `set(field)` runs `rule.set-field`, which resets the operator and the
+value to the new field's defaults. It renders `data-query-builder-part="field"` in `props`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `ruleId` | `string` | the enclosing `QueryBuilder.Rule` | the rule |
+
+`RuleFieldState<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `field` | `T["field"]` | the rule's field |
+| `fields` | `readonly T["field"][]` | its options: every configured field (their labels are yours, in your config) |
+| `disabled` | `boolean` | the rule is disabled |
+
+```tsx
+import { useRuleField } from "@fragiola/query-builder-react";
+
+const LABELS: Readonly<Record<string, string>> = { firstName: "First name", age: "Age" };
+
+export function FieldSelect() {
+    const { state, props, set } = useRuleField();
+    return (
+        <select {...props} aria-label="Field" value={state.field} onChange={(e) => set(e.target.value)}>
+            {state.fields.map((name) => (
+                <option key={name} value={name}>
+                    {LABELS[name] ?? name}
+                </option>
+            ))}
+        </select>
+    );
+}
+```
+
+## `useRuleOperator`
+
+```ts
+function useRuleOperator<T extends QueryBuilderTypes = QueryBuilderTypes>(ruleId?: string): ControlResult<RuleOperatorState<T>, T["operator"]>;
+```
+
+The operator control of a rule: `set(operator)` runs `rule.set-operator`. It renders
+`data-query-builder-part="operator"` in `props`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `ruleId` | `string` | the enclosing `QueryBuilder.Rule` | the rule |
+
+`RuleOperatorState<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `operator` | `T["operator"]` | the rule's operator |
+| `operators` | `readonly T["operator"][]` | its options: the operators of the rule's field |
+| `disabled` | `boolean` | the rule is disabled |
+
+## `useRuleValue`
+
+```ts
+function useRuleValue<T extends QueryBuilderTypes = QueryBuilderTypes>(ruleId?: string): ControlResult<RuleValueState, JsonValue>;
+```
+
+The value control of a rule: `set(value)` runs `rule.set-value`. Typing in it re-renders this
+control only: the rule, its other controls, its siblings and its ancestors keep their render. Its
+`props` carry `data-query-builder-part="value"`, `disabled` and `aria-invalid`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `ruleId` | `string` | the enclosing `QueryBuilder.Rule` | the rule |
+
+`RuleValueState`:
+
+| field | type | description |
+| --- | --- | --- |
+| `value` | `JsonValue` | the value: an array for the multi-value operators (two bounds, or a list) |
+| `editor` | `ValueEditor` | the control the datatype and the operator call for: `text`, `number`, `date`, `checkbox`, `select`, `multiselect`, or `none` for a null check |
+| `arity` | `Arity` | how many values: 1, 2 for between, `"n"` for in, 0 for a null check |
+| `options` | `readonly (FieldOption \| FieldOptionGroup)[]` | a select's options, or the fields a `field` value source may name |
+| `valueSource` | `ValueSource` | where the value comes from: `value`, or `field` (then `value` is a field's name) |
+| `disabled` | `boolean` | the rule is disabled |
+| `invalid` | `boolean` | the rule's validation failed |
+
+```tsx
+import { useRuleValue } from "@fragiola/query-builder-react";
+
+export function ValueInput() {
+    const { state, props, set } = useRuleValue();
+    if (state.editor === "none") return null;
+    if (state.editor === "checkbox") {
+        return (
+            <input
+                {...props}
+                type="checkbox"
+                aria-label="Value"
+                checked={state.value === true}
+                onChange={(e) => set(e.target.checked)}
+            />
+        );
+    }
+    // one input per value: a between's two bounds side by side
+    const values = Array.isArray(state.value) ? state.value : [state.value];
+    return values.map((value, index) => (
+        <input
+            // biome-ignore lint/suspicious/noArrayIndexKey: a bound's place is its identity
+            key={index}
+            {...props}
+            aria-label={values.length > 1 ? `Value ${index + 1}` : "Value"}
+            type={state.editor === "multiselect" ? "text" : state.editor}
+            value={String(value ?? "")}
+            onChange={(e) =>
+                set(
+                    Array.isArray(state.value)
+                        ? state.value.map((each, at) => (at === index ? e.target.value : each))
+                        : e.target.value,
+                )
+            }
+        />
+    ));
+}
+```
+
+[Field types](/examples/field-types) renders an editor for each `editor`, and
+[multi-value](/examples/multi-value) the two bounds of a between and the list of an `in`.
+
+## `useRuleValueSource`
+
+```ts
+function useRuleValueSource<T extends QueryBuilderTypes = QueryBuilderTypes>(ruleId?: string): ControlResult<RuleValueSourceState, ValueSource>;
+```
+
+The value-source control of a rule: `set(valueSource)` runs `rule.set-value-source`. A `field`
+source compares the rule's field with another field, whose name is then the value
+(`useRuleValue`'s `options` list the fields it may name). It renders
+`data-query-builder-part="value-source"` in `props`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `ruleId` | `string` | the enclosing `QueryBuilder.Rule` | the rule |
+
+`RuleValueSourceState`:
+
+| field | type | description |
+| --- | --- | --- |
+| `valueSource` | `ValueSource` | `value`, or `field` |
+| `valueSources` | `readonly ValueSource[]` | its options: the field's `valueSources` (default `["value"]`) |
+| `disabled` | `boolean` | the rule is disabled |
+
+Render it only when there is a choice (`state.valueSources.length > 1`), as
+[the example](/examples/compare-fields) does.
+
+## `useGroupCombinator`
+
+```ts
+function useGroupCombinator<T extends QueryBuilderTypes = QueryBuilderTypes>(groupId?: string): ControlResult<GroupCombinatorState<T>, T["combinator"]>;
+```
+
+The combinator control of a group, for a select or a segmented control of yours:
+`set(combinator)` runs `group.set-combinator`. `QueryBuilder.Combinator` is the same control as a
+button that cycles. It renders `data-query-builder-part="combinator"` in `props`.
+
+| argument | type | default | description |
+| --- | --- | --- | --- |
+| `groupId` | `string` | the enclosing `QueryBuilder.Group` | the group |
+
+`GroupCombinatorState<T>`:
+
+| field | type | description |
+| --- | --- | --- |
+| `combinator` | `T["combinator"]` | the group's combinator |
+| `combinators` | `readonly T["combinator"][]` | its options: the configured combinators |
+| `disabled` | `boolean` | the group is disabled |
+
+```tsx
+import { useGroupCombinator } from "@fragiola/query-builder-react";
+
+export function CombinatorSelect() {
+    const { state, props, set } = useGroupCombinator();
+    return (
+        <select {...props} aria-label="Combinator" value={state.combinator} onChange={(e) => set(e.target.value)}>
+            {state.combinators.map((combinator) => (
+                <option key={combinator} value={combinator}>
+                    {combinator.toUpperCase()}
+                </option>
+            ))}
+        </select>
+    );
+}
+```

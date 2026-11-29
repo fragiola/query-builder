@@ -120,6 +120,17 @@ describe("pointer drag and drop", () => {
         expect(m.engine.get("drag")).toBeNull();
     });
 
+    it("starts from a press on what is inside a handle (its icon)", () => {
+        const m = setup();
+        const icon = document.createElement("span");
+        m.part("handle", "r1").append(icon);
+        pointer("pointerdown", icon, 0.5);
+        pointer("pointermove", m.root, m.row("r2") + 0.8);
+        frames();
+        expect(m.engine.get("drag")).toMatchObject({ nodeId: "r1" });
+        pointer("pointerup", m.root, m.row("r2") + 0.8);
+    });
+
     it("marks the dragged node and the target group, and announces the steps as data", () => {
         const m = setup();
         dragTo(m, "r1", [m.row("r3") + 0.2]);

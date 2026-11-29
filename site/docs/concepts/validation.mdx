@@ -1,0 +1,142 @@
+---
+title: Validation
+description: Validation is data, never a block. Your validators return reasons, the model keeps each node's result, and the state shows up as data-invalid and aria-invalid.
+---
+
+A query being edited is often incomplete: an empty value, a group with no rule yet. So the model
+never refuses an edit for being invalid. It validates every node as data, with the core's own
+checks and your validators, and keeps each result by node id; you decide what an invalid query
+means (a warning, a disabled "Save" button, a server that refuses it).
+
+<Example id="validation" />
+
+## Write a validator
+
+A field's `validator` checks each rule on that field; the options' `validator` checks every node,
+rules and groups. Each returns `true`, `false`, or `{ valid, reasons }`, where the reasons are
+any JSON you choose (codes, here), which your app turns into words:
+
+```ts
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    type QueryNode,
+    type Rule,
+    type ValidationOutcome,
+} from "@fragiola/query-builder";
+
+function age(rule: Rule): ValidationOutcome {
+    const values = Array.isArray(rule.value) ? rule.value : [rule.value];
+    return values.every((value) => typeof value === "number" && value >= 0 && value <= 130)
+        ? true
+        : { valid: false, reasons: ["age-range"] };
+}
+
+function notEmpty(node: QueryNode): ValidationOutcome {
+    return node.type === "group" && node.rules.length === 0
+        ? { valid: false, reasons: ["empty-group"] }
+        : true;
+}
+
+const fields: readonly FieldConfig[] = [{ name: "age", datatype: "number", validator: age }];
+
+const model = createQueryBuilderModel(document, { fields, validator: notEmpty });
+```
+
+A validator is a pure function of the node: it runs again only when that node changes, so it
+stays cheap even in a long query.
+
+## The core's reasons
+
+Before your validators, the core checks what the configuration says, and adds its own reason
+codes:
+
+| reason | when |
+| --- | --- |
+| `unknown-field` | the rule's field is not configured |
+| `unknown-operator` | the operator is not one of the field's |
+| `invalid-value` | the value does not fit the operator's arity (a single value for a `between`) |
+| `unknown-combinator` | the group's combinator is not configured |
+
+A rule with an unknown field is not given to a field validator; your query validator still sees
+it. A document loaded from an older configuration loads, and its stale rules show up here.
+
+## Read the results
+
+```ts
+model.get("validation"); // { root: { valid: false, reasons: ["empty-group"] }, … } every node
+model.get("validation-by", { nodeId: "age" }); // { valid: false, reasons: ["age-range"] }
+model.is("query-valid"); // false: some node is invalid
+```
+
+A group's result is its own (its combinator, your query validator), never its children's: an
+invalid rule does not make its group invalid, so an edit revalidates only the node it touched.
+`is("query-valid")` is the whole query.
+
+Show the reasons beside the rule, read again after each commit:
+
+```tsx
+const REASONS: Readonly<Record<string, string>> = {
+    "age-range": "Age must be a whole number from 0 to 130.",
+    "empty-group": "Add at least one rule.",
+    "invalid-value": "This value does not fit the operator.",
+};
+
+function RuleReasons() {
+    const { model } = useQueryBuilder();
+    const { state } = useRule();
+    const reasons = state.invalid
+        ? (model.get("validation-by", { nodeId: state.nodeId })?.reasons ?? [])
+        : [];
+    return (
+        <ul id={`${state.nodeId}-reasons`}>
+            {reasons.map((reason) => (
+                <li key={String(reason)}>{REASONS[String(reason)] ?? String(reason)}</li>
+            ))}
+        </ul>
+    );
+}
+```
+
+`useRule` re-renders when the rule's `invalid` state changes, so the list follows. A component
+that shows the whole query's state subscribes to the model:
+
+```tsx
+const valid = useSyncExternalStore(model.subscribe, () => model.is("query-valid"));
+```
+
+## Style it from the state
+
+An invalid rule or group carries `data-invalid`; the value control's props carry `aria-invalid`,
+so a screen reader says "invalid entry" on the input you spread them on. Point the input at its
+reasons with `aria-describedby`:
+
+```css
+[data-query-builder-part="rule"][data-invalid] { border-inline-start: 3px solid crimson; }
+[data-query-builder-part="value"][aria-invalid="true"] { border-color: crimson; }
+```
+
+```tsx
+function TextValue({ ruleId }: { ruleId: string }) {
+    const { state, props, set } = useRuleValue(ruleId);
+    return (
+        <input
+            {...props}
+            aria-label="Value"
+            aria-describedby={`${ruleId}-reasons`}
+            value={String(state.value ?? "")}
+            onChange={(event) => set(event.target.value)}
+        />
+    );
+}
+```
+
+## Before a save
+
+Formatters skip what they cannot write (an unknown field or operator, a value of the wrong shape)
+and report it, so a query is never exported half wrong without a trace. To refuse an invalid
+query yourself, ask the model:
+
+```ts
+if (model.is("query-valid")) await save(model.get("query-json"));
+```

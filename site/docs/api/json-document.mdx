@@ -1,0 +1,147 @@
+---
+title: JSON document
+description: The query document's types and JSON Schema - groups, rules and their fields, querySchema, validateQuery and QueryBuilderValidationError.
+---
+
+A query is a JSON document: `{ version: 1, query }`, its `query` the root group. It is what the
+model loads, what `model.get("query-json")` gives back, what the formatters read and the parsers
+write. It holds no configuration: labels, validators and the fields' datatypes are model options
+([the query document](/docs/concepts/document)).
+
+```json title="query.json"
+{
+    "version": 1,
+    "query": {
+        "type": "group",
+        "id": "n1",
+        "combinator": "and",
+        "rules": [
+            { "type": "rule", "id": "n2", "field": "age", "operator": ">", "value": 30 },
+            {
+                "type": "group",
+                "id": "n3",
+                "combinator": "or",
+                "not": true,
+                "rules": [
+                    { "type": "rule", "id": "n4", "field": "plan", "operator": "in", "value": ["pro", "team"] },
+                    { "type": "rule", "id": "n5", "field": "joined", "operator": "between", "value": ["2024-01-01", "2024-12-31"], "muted": true }
+                ]
+            }
+        ]
+    }
+}
+```
+
+## `QueryDocument`
+
+The document as the model writes it (`get("query-json")`): every id is there.
+
+| field | type | description |
+| --- | --- | --- |
+| `version` | `1` | the document's format version |
+| `query` | `Group<T>` | the root group |
+
+`QueryDocumentJson<T>` is the document as a model loads it: the same, with `query` a
+`QueryNodeJson<T>` group, whose ids may be missing.
+
+## `Group`
+
+| field | type | description |
+| --- | --- | --- |
+| `type` | `"group"` | tells a group from a rule |
+| `id` | `string` | unique in the query |
+| `combinator` | `T["combinator"]` | one of the configured combinators (default `and`, `or`) |
+| `not` | `boolean` | optional: the group is negated |
+| `disabled` | `boolean` | optional: the group and everything in it refuse edits |
+| `muted` | `boolean` | optional: the group and everything in it are left out of the formats |
+| `rules` | `readonly QueryNode<T>[]` | its children, rules and groups, in order |
+
+## `Rule`
+
+| field | type | description |
+| --- | --- | --- |
+| `type` | `"rule"` | tells a rule from a group |
+| `id` | `string` | unique in the query |
+| `field` | `T["field"]` | the field's name |
+| `operator` | `T["operator"]` | the operator's name (`=`, `!=`, `<`, `contains`, `between`, `in`, `null`, …) |
+| `value` | `JsonValue` | the value: an array for `between`, `notBetween` (two bounds), `in` and `notIn`; `null` with no value |
+| `valueSource` | `ValueSource` | optional: `value` (the default), or `field` (then `value` is another field's name) |
+| `disabled` | `boolean` | optional: the rule refuses edits |
+| `muted` | `boolean` | optional: the rule is left out of the formats |
+
+[Disabled and muted](/examples/disabled-and-muted) shows the two flags at work.
+
+A multi-value operator holds an **array**, never a joined string: `rule.set-value` refuses
+`"18,65"` for a `between` (`invalid_payload`), and a document that holds one loads with that rule
+invalid (`invalid-value`), left out of the formats.
+
+## `QueryNodeJson`
+
+A node as a document may give it: a `Rule` or a `Group` whose `id` is optional, its `rules`
+`QueryNodeJson`s. The model makes the missing ids at load (with `createId`), and refuses a taken
+one. `QueryNode<T>` is a `Rule<T>` or a `Group<T>` with their ids.
+
+`QueryBuilderTypes` is the registry that narrows these types: `{ field, operator, combinator }`,
+each a string by default. `ValueSource` is `"value" | "field"`.
+
+## `querySchema`
+
+The document's JSON Schema (2020-12), as a constant: hand it to a server's validator, an
+OpenAPI description or an assistant.
+
+```ts
+import { querySchema } from "@fragiola/query-builder";
+
+const response = await fetch("/api/queries", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ schema: querySchema }),
+});
+```
+
+## `validateQuery`
+
+```ts
+function validateQuery(json: unknown, options?: Pick<QueryBuilderOptions, "combinators">): readonly ValidationIssue[];
+```
+
+The issues of a document, none when it is valid: its shape (the JSON Schema), duplicate ids and,
+given the model's `combinators`, unknown combinators. Each issue is `{ path, message }`, `path` a
+JSON path (`/query/rules/0/field`). Check a stored or received document with it before loading it:
+
+```ts
+import { validateQuery } from "@fragiola/query-builder";
+
+const json: unknown = JSON.parse(localStorage.getItem("query") ?? "null");
+const issues = validateQuery(json, { combinators: ["and", "or"] });
+if (issues.length > 0) console.warn(issues.map((issue) => `${issue.path} ${issue.message}`));
+```
+
+It checks the document, not your configuration: a rule on a field you did not configure is valid
+here, and invalid in the model's validation (`unknown-field`), which never blocks.
+
+## `QueryBuilderValidationError`
+
+What `createQueryBuilderModel` throws for an invalid document, the only throw of the model. It is
+an `Error` named `QueryBuilderValidationError` with every issue in `issues`
+(`readonly ValidationIssue[]`).
+
+```ts
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    type QueryBuilderModel,
+    QueryBuilderValidationError,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder";
+
+export function load(json: QueryDocumentJson, fields: readonly FieldConfig[]): QueryBuilderModel | undefined {
+    try {
+        return createQueryBuilderModel(json, { fields });
+    } catch (error) {
+        if (!(error instanceof QueryBuilderValidationError)) throw error;
+        console.warn(error.issues);
+        return undefined;
+    }
+}
+```

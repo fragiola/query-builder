@@ -10,3 +10,7 @@ packages:
 # Dependencies allowed to run install scripts (pnpm refuses an ignored build script in CI).
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - "@fragiola/primitives-react@0.3.0"
+  - "@fragiola/primitives@0.3.0"

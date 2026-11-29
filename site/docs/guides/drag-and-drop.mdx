@@ -1,0 +1,208 @@
+---
+title: Drag and drop
+description: Move rules and groups with the pointer and the keyboard - install dragAndDrop() on the root, drag by the handles, show where a node lands.
+---
+
+Moving a node by pointer or keyboard is an opt-in feature, `dragAndDrop()`, on its own subpath: an
+app that does not install it pays nothing for it. With it, every `QueryBuilder.Handle` is a drag
+handle, a `DropIndicator` shows where the node would land, and the drop is one `node.move` through
+the command bus. The handle's icon, the indicator's look, the words of the announcements and which
+places are allowed stay **yours**.
+
+<Example id="drag-and-drop" />
+
+## Installing the feature
+
+Import `dragAndDrop` and `DropIndicator` from `@fragiola/query-builder-react/drag-and-drop`, and
+give the root the feature list in its `features` prop. Declare the list once, outside the
+component (or in a `useState`): the engine is made once with its features, and a new list of the
+same features is the same engine.
+
+```tsx title="query.tsx"
+import {
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+    type QueryBuilderChild,
+} from "@fragiola/query-builder-react";
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
+import { useState } from "react";
+
+const FIELDS: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+];
+
+const FEATURES = [dragAndDrop()];
+
+export function Query() {
+    const [model] = useState(() =>
+        createQueryBuilderModel(
+            { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+            { fields: FIELDS },
+        ),
+    );
+    return (
+        <QueryBuilder.Root model={model} features={FEATURES}>
+            <GroupBlock />
+        </QueryBuilder.Root>
+    );
+}
+
+function renderChild(child: QueryBuilderChild) {
+    return child.type === "group" ? <GroupBlock nodeId={child.id} /> : <RuleRow nodeId={child.id} />;
+}
+
+function GroupBlock({ nodeId }: { nodeId?: string }) {
+    return (
+        <QueryBuilder.Group nodeId={nodeId} aria-label="Group" className="group">
+            <QueryBuilder.Handle aria-label="Move group" className="handle">
+                ⋮⋮
+            </QueryBuilder.Handle>
+            <QueryBuilder.Rules className="rules">{renderChild}</QueryBuilder.Rules>
+            <DropIndicator className="drop-indicator" />
+        </QueryBuilder.Group>
+    );
+}
+
+function RuleRow({ nodeId }: { nodeId: string }) {
+    return (
+        <QueryBuilder.Rule nodeId={nodeId} className="rule">
+            <QueryBuilder.Handle aria-label="Move rule" className="handle">
+                ⋮⋮
+            </QueryBuilder.Handle>
+            {/* the field, operator and value controls */}
+            <DropIndicator className="drop-indicator" />
+        </QueryBuilder.Rule>
+    );
+}
+```
+
+The handle is what the pointer drags: a press on it (or on an icon inside it) that moves more
+than `threshold` pixels starts the drag, with the pointer captured on the root. The rest of the
+rule (its inputs and selects) keeps its own pointer behaviour.
+
+## Showing where it lands
+
+While a drag targets a node, that node's `DropIndicator` renders, with `data-position` saying
+where the drop lands: `before` or `after` the node, or `inside` a group. It renders nothing
+otherwise, so put one in each rule and group and position it with your styles:
+
+```css title="drag.css"
+.rule,
+.group {
+    position: relative;
+}
+
+.drop-indicator {
+    position: absolute;
+    inset-inline: 0;
+    height: 2px;
+    background: Highlight;
+}
+
+.drop-indicator[data-position="before"] {
+    top: -1px;
+}
+
+.drop-indicator[data-position="after"] {
+    bottom: -1px;
+}
+
+.drop-indicator[data-position="inside"] {
+    inset: 0;
+    height: auto;
+    background: transparent;
+    outline: 2px dashed Highlight;
+}
+
+[data-dragging] {
+    opacity: 0.5;
+}
+
+.rules[data-drop-target] {
+    background: color-mix(in srgb, Highlight 10%, transparent);
+}
+```
+
+The other attributes of a drag:
+
+| attribute | on | while |
+| --- | --- | --- |
+| `data-dragging` | the root, and every part of the dragged node but its `rules` and items | a drag is under way |
+| `data-drop-target` | the `rules` of the group the drop would land in | a drag targets that group |
+| `data-position` | the `DropIndicator` of the target node | `before`, `after` or `inside` |
+| `data-copy` | the `DropIndicator` | the copy modifier is held |
+
+Under the pointer, the target is the innermost node: a rule's upper half is before it and its
+lower half after it; a group's head is inside it but for its top quarter (before it), and below
+its children is after it; the root is always inside. The indicator reads no layout: the engine
+measures every node once, when the drag starts, and works out the target once per animation frame,
+so a pointer move on a 500-rule query reads no layout at all.
+
+## The keyboard
+
+The drag is the keyboard's too. On a focused handle:
+
+| key | does |
+| --- | --- |
+| Space | grabs the node |
+| Up, Down | move it through every place it may take (each group's gaps in document order) |
+| Enter (or Space) | drops it there: one `node.move` |
+| Escape, Tab | cancel: nothing is committed (Tab then moves the focus on) |
+
+Escape cancels a pointer drag too. The focus stays on the moved node's handle after the drop. Tell keyboard users the keys: the
+example names a help text as each handle's `aria-describedby`. The engine announces each step as
+data (`grab`, `drag-over`, `drop`, `cancel`) to `onAnnounce`; the words in your live region are
+yours ([the engine](/docs/api/engine#announcements)).
+
+From code, the engine's `grab`, `drop` and `cancel-drag` actions do the same:
+
+```ts
+const { engine } = useQueryBuilder<QueryBuilderTypes, typeof FEATURES>();
+engine.run("grab", { nodeId });
+engine.run("drop");
+```
+
+## Copying instead of moving
+
+`copyKey` names a modifier that makes the drop a copy: with it held, the drop runs `node.clone`
+into the target place instead of `node.move`, and the indicator carries `data-copy`.
+
+```ts
+const FEATURES = [dragAndDrop({ copyKey: "altKey", threshold: 4 })];
+```
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `copyKey` | `"altKey" \| "ctrlKey" \| "metaKey" \| "shiftKey"` | none | the modifier that makes a drop copy |
+| `threshold` | `number` | `3` | how far, in pixels, a press moves before it is a drag |
+
+## Refusing a target
+
+A place is offered only when the model would accept its command: during the drag, the feature asks
+`model.can("node.move", { nodeId, to })` (or `node.clone`) for each target, and hides the
+indicator where the answer is no. Disabled nodes, `maxLevels` and the root group already refuse;
+add your own rules with a middleware that vetoes:
+
+```ts title="rules-stay-in-their-group.ts"
+import { type QueryBuilderModel, veto } from "@fragiola/query-builder-react";
+
+/** Rules never leave their group: a drag offers only places in the same group. */
+export function keepRulesInTheirGroup(model: QueryBuilderModel) {
+    return model.use((context, next) => {
+        if (context.command !== "node.move") return next();
+        const { nodeId, to } = context.payload;
+        const node = context.get("node-by", { id: nodeId });
+        const parent = context.get("node-parent-by", { nodeId });
+        if (node?.type === "rule" && parent?.id !== to.groupId) {
+            return veto("rules stay in their group");
+        }
+        return next();
+    });
+}
+```
+
+`context.dryRun` is true for these questions, so a middleware with side effects (a log, a
+request) skips them. The hover changes nothing in the model: no transient commit, one command at
+the drop.

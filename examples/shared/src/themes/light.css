@@ -1,0 +1,125 @@
+/* Theme "light" — Neutral and quiet: the reference look.
+
+   One file per theme, selected by data-example-theme="light" on any element (the embed puts it on
+   <body>, as an app would). A theme only sets values; it styles no markup. It declares:
+     1. shape tokens (--qb-*) that the examples' class names read: the font and its size
+        (--qb-font, --qb-size), the radius of a group and of a rule (--qb-radius, --qb-rule-radius),
+        the space between rules (--qb-gap), a group's children inset (--qb-indent) and padding
+        (--qb-group-padding), the branch lines that join a group's children (--qb-branch-width,
+        --qb-branch-style, --qb-branch-radius: the elbow), a handle's size (--qb-handle-size), the
+        drop indicator's thickness (--qb-drop-width), the combinator's label (--qb-header-weight,
+        --qb-header-case), a group's shadow (--qb-shadow), motion (--qb-motion) and the focus ring's
+        width (--qb-focus-width);
+     2. the Fragiola palettes the examples use, each with all SIX roles (base, soft, line,
+        contrast, accent, ring). A palette that omitted one would inherit it from the page and
+        leak across the theme boundary;
+     3. on every palette, the colours that depend on it: the lines (--qb-line), the branch lines
+        (--qb-branch), a group's and a rule's background (--qb-group-bg, --qb-rule-bg), the drop
+        indicator (--qb-drop) and a hovered row (--qb-hover-bg). They are declared per palette so
+        that var(--palette-…) resolves against the palette the element sits in.
+
+   Specificity: the palette rules are ":root [data-example-theme="light"] .palette-x", which ties with
+   Fragiola's own ":root[data-theme] .palette-x" and wins by coming later in the cascade, so a theme
+   overrides the page's light/dark. */
+
+[data-example-theme="light"] {
+    color-scheme: light;
+    --palette-state-shift: -0.1;
+    --qb-font: var(--font-sans);
+    --qb-size: 0.875rem;
+    --qb-radius: 10px;
+    --qb-rule-radius: 8px;
+    --qb-gap: 0.5rem;
+    --qb-indent: 1.5rem;
+    --qb-group-padding: 0.75rem;
+    --qb-branch-width: 1px;
+    --qb-branch-style: solid;
+    --qb-branch-radius: 6px;
+    --qb-handle-size: 1.75rem;
+    --qb-drop-width: 2px;
+    --qb-header-weight: 500;
+    --qb-header-case: none;
+    --qb-shadow: 0 1px 2px oklch(0 0 0 / 0.06);
+    --qb-motion: 150ms;
+    --qb-focus-width: 2px;
+}
+
+:root [data-example-theme="light"] .palette-surface,
+:root [data-example-theme="light"].palette-surface {
+    --palette-base: oklch(0.96 0.003 250);
+    --palette-soft: oklch(0.93 0.004 250);
+    --palette-line: oklch(0.86 0.004 250);
+    --palette-contrast: oklch(0.15 0.01 250);
+    --palette-accent: oklch(0.3 0.01 250);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-raised,
+:root [data-example-theme="light"].palette-raised {
+    --palette-base: oklch(1 0 0);
+    --palette-soft: oklch(0.955 0.004 250);
+    --palette-line: oklch(0.87 0.005 250);
+    --palette-contrast: oklch(0.15 0.01 250);
+    --palette-accent: oklch(0.28 0.01 250);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-blue,
+:root [data-example-theme="light"].palette-blue {
+    --palette-base: oklch(0.55 0.2 250);
+    --palette-soft: oklch(0.94 0.06 250);
+    --palette-line: oklch(0.85 0.08 250);
+    --palette-contrast: oklch(1 0 0);
+    --palette-accent: oklch(0.45 0.18 250);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-orange,
+:root [data-example-theme="light"].palette-orange {
+    --palette-base: oklch(0.68 0.17 55);
+    --palette-soft: oklch(0.94 0.08 70);
+    --palette-line: oklch(0.85 0.12 70);
+    --palette-contrast: oklch(0.2 0.05 55);
+    --palette-accent: oklch(0.45 0.15 55);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-green,
+:root [data-example-theme="light"].palette-green {
+    --palette-base: oklch(0.52 0.16 150);
+    --palette-soft: oklch(0.94 0.07 150);
+    --palette-line: oklch(0.85 0.1 150);
+    --palette-contrast: oklch(1 0 0);
+    --palette-accent: oklch(0.42 0.14 150);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-danger,
+:root [data-example-theme="light"].palette-danger {
+    --palette-base: oklch(0.55 0.2 25);
+    --palette-soft: oklch(0.94 0.07 25);
+    --palette-line: oklch(0.85 0.1 25);
+    --palette-contrast: oklch(1 0 0);
+    --palette-accent: oklch(0.45 0.18 25);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] .palette-purple,
+:root [data-example-theme="light"].palette-purple {
+    --palette-base: oklch(0.55 0.2 300);
+    --palette-soft: oklch(0.94 0.06 300);
+    --palette-line: oklch(0.85 0.08 300);
+    --palette-contrast: oklch(1 0 0);
+    --palette-accent: oklch(0.45 0.18 300);
+    --palette-ring: var(--palette-accent);
+}
+
+:root [data-example-theme="light"] [class*="palette-"],
+:root [data-example-theme="light"][class*="palette-"] {
+    --qb-line: oklch(from var(--palette-line) l c h / 0.9);
+    --qb-branch: var(--palette-line);
+    --qb-group-bg: oklch(from var(--palette-soft) l c h / 0.5);
+    --qb-rule-bg: var(--palette-base);
+    --qb-drop: var(--palette-accent);
+    --qb-hover-bg: oklch(from var(--palette-soft) l c h / 0.7);
+}

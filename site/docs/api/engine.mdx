@@ -1,0 +1,152 @@
+---
+title: Engine
+description: createQueryBuilderEngine - the query builder on screen. Its verbs, its keys and the drag feature's, its announcements as data, and the adapter surface.
+---
+
+The engine is one query builder on screen. It holds what depends on the screen and not on the
+query: the structure's tab stop, the focus after an edit, the installed features (a drag in
+progress) and the part attributes with that view state added. It turns the model's commits into
+announcements as data, reaches the DOM only through the root element it is attached to, and
+changes the model only by running commands.
+
+`QueryBuilder.Root` makes the engine of its model and attaches it for you: an app reaches it with
+[`useQueryBuilder`](/docs/api/hooks#usequerybuilder), and calls `createQueryBuilderEngine` only to
+write an adapter or to test without one.
+
+```tsx
+import { type QueryBuilderTypes, useQueryBuilder } from "@fragiola/query-builder-react";
+import { dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+
+function FocusFirstRule({ ruleId }: { ruleId: string }) {
+    const { engine } = useQueryBuilder<QueryBuilderTypes, typeof FEATURES>();
+    return (
+        <button type="button" onClick={() => engine.run("focus", { nodeId: ruleId })}>
+            Go to the first rule
+        </button>
+    );
+}
+```
+
+## `createQueryBuilderEngine`
+
+```ts
+function createQueryBuilderEngine<T extends QueryBuilderTypes = QueryBuilderTypes, const F extends readonly AnyFeature[] = []>(
+    model: QueryBuilderModel<T>,
+    options?: QueryBuilderEngineOptions<F>,
+): QueryBuilderEngine<T, F>;
+```
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `features` | `F` | `[]` | the features (`[dragAndDrop()]`), fixed for the engine's life |
+
+The installed features type the engine's verbs: with `dragAndDrop()`, `run("grab", …)` and
+`get("drag")` type-check, and without it they do not (`FeatureRunOf<F>` and `FeatureGetOf<F>` are
+the features' keys). An action of a feature that is not installed is a `not_found` failure that
+names the feature.
+
+## Members
+
+| member | signature | description |
+| --- | --- | --- |
+| `run` | `run(key, payload?): CommandResult` | runs an engine action |
+| `can` | `can(key, payload?): boolean` | whether the action would succeed |
+| `check` | `check(key, payload?): CommandResult` | what the action would return, doing nothing |
+| `get` | `get(key, payload?)` | an engine read |
+| `is` | `is(key, payload?): boolean` | an engine question (`EngineIsMap`: none of its own, the verb is the features') |
+| `subscribe` | `subscribe(listener: (announcement: Announcement) => void): () => void` | the announcements, for the app's live region |
+| `adapter` | `{ attach, flush, subscribe, model }` | what only an adapter calls ([below](#the-adapter-surface)) |
+
+## `run` actions
+
+| key | payload | does |
+| --- | --- | --- |
+| `focus` | `{ nodeId }` | focuses a node's handle and makes it the structure's tab stop (`EngineRunMap`); a node that is not there does nothing |
+| `grab` | `{ nodeId }` | `dragAndDrop()`: grabs a node, as Space does on its handle |
+| `drop` | none | `dragAndDrop()`: drops the drag where it is (one `node.move`, or `node.clone`) |
+| `cancel-drag` | none | `dragAndDrop()`: cancels the drag; nothing is committed |
+
+## `get` keys
+
+| key | payload | result |
+| --- | --- | --- |
+| `active-node-id` | none | `string`: the node whose handle is the structure's tab stop: the node last focused while it exists, else the root group (`EngineGetMap`) |
+| `part-attributes-by` | `{ part: PartName; nodeId? }` | `PartAttributes`: the model's attributes with the view's state: `tabindex` on the handles, the features' (`data-dragging`, `data-drop-target`) |
+| `drag` | none | `DragState \| null`: `dragAndDrop()`'s drag in progress |
+
+`DragState`:
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the node dragged |
+| `keyboard` | `boolean` | a keyboard drag (Space), not a pointer one |
+| `copy` | `boolean` | the copy modifier is held: the drop copies |
+| `to` | `Placement \| null` | where it would drop (`{ groupId, index }`); null over no valid target |
+| `targetId` | `string \| null` | the node the target is beside or inside |
+| `position` | `DropPosition \| null` | `before`, `after` or `inside` that node |
+
+`dragAndDrop(options?: DragAndDropOptions)` takes `copyKey` and `threshold`
+([drag and drop](/docs/guides/drag-and-drop)); its keys are typed by `DragAndDropRun` and
+`DragAndDropGet`.
+
+## Announcements
+
+The engine tells the app's live region what happened, as data: no text is in the package, so the
+words (and their language) are yours. An `Announcement` is:
+
+| field | type | description |
+| --- | --- | --- |
+| `kind` | `string` | a structural command committed (`rule.add`, `group.add`, `node.remove`, `node.move`, `node.clone`, `node.group`, `group.ungroup`, `node.shift`), or a drag's step (`grab`, `drag-over`, `drop`, `cancel`) |
+| `nodeId` | `string` | the node it is about |
+| `to` | `Placement \| null` | where a drag would drop (`drag-over`) or dropped (`drop`); null over no valid target |
+
+Edits of a value, a field, a flag or a combinator (the `set-` commands) and batches announce
+nothing: the control that changed already says so. `QueryBuilder.Root`'s `onAnnounce` is this
+subscription.
+
+```tsx title="announcer.tsx"
+import type { Announcement } from "@fragiola/query-builder-react";
+
+export function announcementText(announcement: Announcement): string | undefined {
+    switch (announcement.kind) {
+        case "rule.add":
+            return "Rule added";
+        case "node.remove":
+            return "Removed";
+        case "grab":
+            return "Grabbed. Use the arrow keys to move, Enter to drop, Escape to cancel.";
+        case "drag-over":
+            return announcement.to ? `Position ${announcement.to.index + 1}` : "No place here";
+        case "drop":
+            return "Dropped";
+        case "cancel":
+            return "Move cancelled";
+        default:
+            return undefined;
+    }
+}
+```
+
+## The adapter surface
+
+`engine.adapter` is for adapter authors (the React adapter's `Root` and its parts call it); an
+app never needs it.
+
+| member | signature | description |
+| --- | --- | --- |
+| `attach` | `attach(root: HTMLElement): () => void` | binds the root element (its `ownerDocument` and `defaultView` are the engine's DOM, timers and frames); returns the detach. While attached, the engine listens to the model and to the keys and pointer presses on the handles |
+| `flush` | `flush(): void` | after a render: focuses a node that was waiting for its handle (a new rule) |
+| `subscribe` | `subscribe(listener: () => void): () => void` | listens to view changes (the tab stop, a drag): the parts read their attributes again |
+| `model` | `QueryBuilderModel<T>` | the engine's model |
+
+The handles are found by `data-query-builder-part="handle"` and `data-node-id` under the attached
+root, so an adapter spreads `get("part-attributes-by", { part, nodeId })` on every part's element
+and the engine does the rest.
+
+A feature is a `Feature<Run, Get>`: a `name` and a `setup(kit: EngineKit)` returning its
+`FeatureParts` (its `run` and `get` keys, a `keydown` on the handles, `attributes` for the parts,
+an `attach` to the root). `EngineKit` lends it the `model`, the `root()`, `focus(nodeId)`,
+`changed()` and `announce(announcement)`. `AnyFeature` is any feature, and
+`QueryBuilderEngineOptions<F>` the options above.

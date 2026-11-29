@@ -1,0 +1,87 @@
+---
+title: DropIndicator
+description: Where a drag would drop, beside or inside its node - rendered only while the drag targets its node, with data-position for your styles.
+---
+
+`DropIndicator` shows where a dragged node would land. Put one inside each rule and each group
+(after its content, or positioned by your styles): it renders only while a drag's target is its
+node, with `data-position` (`before`, `after` or `inside`). It needs the `dragAndDrop()` feature on
+the root, and comes from the same subpath:
+
+```ts
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
+```
+
+## Behaviour
+
+- It renders a `div` while the drag targets its node, and nothing otherwise: no element sits in
+  your layout between drags.
+- It is `aria-hidden`: what a drop would do is told by the engine's announcements
+  (`drag-over`, with the target place), worded by your live region.
+- It reads no layout: the engine measured every node once, when the drag started, and works out
+  the target once per animation frame.
+- A place the model refuses (`model.can("node.move", …)` is false: a disabled group, `maxLevels`,
+  your middleware's veto) is never a target, so the indicator stays hidden there.
+
+It renders `data-query-builder-part="drop-indicator"`, `aria-hidden`, `data-position`
+(`before`, `after` or `inside`) and `data-copy` while the copy modifier is held
+([drag and drop](/docs/guides/drag-and-drop)).
+
+## Usage
+
+```tsx title="rule-row.tsx"
+import { QueryBuilder } from "@fragiola/query-builder-react";
+import { DropIndicator } from "@fragiola/query-builder-react/drag-and-drop";
+
+export function RuleRow({ nodeId }: { nodeId: string }) {
+    return (
+        <QueryBuilder.Rule nodeId={nodeId} className="rule">
+            <QueryBuilder.Handle aria-label="Move rule">⋮⋮</QueryBuilder.Handle>
+            {/* the rule's controls */}
+            <DropIndicator
+                className={(state) => (state.copy ? "drop-indicator copy" : "drop-indicator")}
+            />
+        </QueryBuilder.Rule>
+    );
+}
+```
+
+```css title="drop-indicator.css"
+.rule {
+    position: relative;
+}
+
+.drop-indicator {
+    position: absolute;
+    inset-inline: 0;
+    height: 2px;
+    background: Highlight;
+}
+
+.drop-indicator[data-position="before"] {
+    top: -1px;
+}
+
+.drop-indicator[data-position="after"] {
+    bottom: -1px;
+}
+```
+
+## Props
+
+The indicator's own props (`DropIndicatorProps`). It also takes the
+[common props](/docs/api/root#common-props) and every `div` attribute but `children` (it renders
+none).
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group` or `Rule` | the node |
+
+## State
+
+What `className`, `style` and `render` receive (`DropIndicatorState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `position` | `DropPosition \| null` | where the drop lands, relative to the node: `before`, `after` or `inside` (null: nothing is rendered) |
+| `copy` | `boolean` | the drop copies (the copy modifier is held) |

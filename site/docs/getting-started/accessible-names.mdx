@@ -1,0 +1,122 @@
+---
+title: Accessible names
+description: The package sets the roles, the tab stop and the state, and no name at all. Every group, handle, control and icon button needs a name you give it.
+---
+
+The package sets the roles (`group`, `list`, `listitem`), the structure's tab stop, `disabled`,
+`aria-pressed` and `aria-invalid`; it sets no text and no `aria-label`. Every name a screen
+reader reads is yours, in your own words and language: each group's, each handle's, each
+control's and each icon button's.
+
+## Name every group
+
+A group is a `role="group"`, and a group without a name is announced as "group" only. Name the
+root after what the query filters, and a nested group after its place, or label it by a heading of
+its own with `aria-labelledby`:
+
+```tsx
+function GroupBlock({ nodeId }: { nodeId?: string }) {
+    const { state } = useGroup(nodeId);
+    return (
+        <QueryBuilder.Group
+            nodeId={nodeId}
+            aria-label={state.level === 1 ? "Members filter" : `Group at level ${state.level}`}
+        >
+            {/* … */}
+        </QueryBuilder.Group>
+    );
+}
+```
+
+`useGroup` gives the group's `level` (1 for the root), its `path` and its `combinator`, which a
+name may say.
+
+## Name every control
+
+A rule's controls are your elements; the part hooks add their state, never a name. A screen
+reader moving through a rule hears "Field", "Operator" and "Value" only if you say so:
+
+```tsx
+function FieldSelect() {
+    const { state, props, set } = useRuleField();
+    return (
+        <select
+            {...props}
+            aria-label="Field"
+            value={state.field}
+            onChange={(event) => set(event.target.value)}
+        >
+            {state.fields.map((name) => (
+                <option key={name} value={name}>
+                    {fieldLabel(name)}
+                </option>
+            ))}
+        </select>
+    );
+}
+```
+
+A `between` has two inputs: name each bound ("From", "To", or "Value 1", "Value 2"). A list
+of checkboxes for an `in` sits in a `fieldset` you name ("Values"). A visible `<label>` works
+just as well as `aria-label`; the examples use `aria-label` because a rule is a single row.
+
+## Name every handle
+
+`QueryBuilder.Handle` is a `button` with whatever icon you put in it: give it a name that says
+which node it stands for, since the arrows move the focus from handle to handle and the name is
+all a screen reader hears. A rule's handle can read its field through `useRuleField`:
+
+```tsx
+function RuleHandle() {
+    const { state } = useRuleField();
+    return (
+        <QueryBuilder.Handle aria-label={`Rule: ${fieldLabel(state.field)}`}>
+            <GripIcon aria-hidden />
+        </QueryBuilder.Handle>
+    );
+}
+```
+
+Describe the keys once, in a paragraph every handle points to with `aria-describedby`, as the
+[keyboard](/examples/keyboard) example does.
+
+## Name every icon button
+
+A button with only an icon has no name. The package renders none of these buttons (add, remove,
+clone, group, ungroup, lock, mute are your buttons running commands), so each one is named by
+you, with the icon hidden:
+
+```tsx
+<button
+    type="button"
+    aria-label="Remove rule"
+    onClick={() => model.run("node.remove", { nodeId })}
+>
+    <XIcon aria-hidden />
+</button>
+```
+
+## Label the combinator and the negation
+
+`QueryBuilder.Combinator` and `QueryBuilder.Not` are buttons whose label is their content: you
+write it. The combinator's label is usually the combinator itself ("AND"); say what a press does
+too, when the word alone does not:
+
+```tsx
+<QueryBuilder.Combinator
+    render={(props, state) => (
+        <button {...props} aria-label={`Combinator ${state.combinator}, press to switch`}>
+            {state.combinator.toUpperCase()}
+        </button>
+    )}
+/>
+<QueryBuilder.Not>NOT</QueryBuilder.Not>
+```
+
+`QueryBuilder.Not` sets `aria-pressed`, so "NOT, toggle button, pressed" is all it needs.
+
+## Say what changed
+
+The engine announces a structural change (a rule added, a node removed or moved, a drag's step)
+as data, through `onAnnounce`; the words go in a live region of yours
+([Keyboard and accessibility](/docs/concepts/keyboard-and-accessibility#word-the-announcements)).

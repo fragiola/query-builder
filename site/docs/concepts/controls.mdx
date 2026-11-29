@@ -1,0 +1,241 @@
+---
+title: Controls
+description: A rule's field, operator, value and value source, and a group's combinator, are your own elements wired by part hooks that return state, props and set.
+---
+
+The package renders no input, select or button for a value: how an element holds one (a number
+input, two inputs for a `between`, a multiselect, a combobox with search) is your app's. Instead,
+each control is a **part hook** on your element. It gives what the control shows, the attributes
+to spread on it, and a function that runs its command.
+
+## The part hooks
+
+| hook | control | `set` runs |
+| --- | --- | --- |
+| `useRuleField(ruleId?)` | the rule's field | `rule.set-field` |
+| `useRuleOperator(ruleId?)` | the rule's operator | `rule.set-operator` |
+| `useRuleValue(ruleId?)` | the rule's value | `rule.set-value` |
+| `useRuleValueSource(ruleId?)` | where the value comes from | `rule.set-value-source` |
+| `useGroupCombinator(groupId?)` | the group's combinator | `group.set-combinator` |
+
+Each returns `{ state, props, set }`. The id defaults to the enclosing `QueryBuilder.Rule` (or
+`QueryBuilder.Group`), so a control inside a rule needs no prop.
+
+- **`state`** is what the control shows: the current value and the options to offer, plus
+  `disabled` (the rule or a group above it is locked).
+- **`props`** are the part attributes (`data-query-builder-part`, `data-node-id`,
+  `data-disabled`) and `disabled`; the value's add `aria-invalid`. Spread them on your element.
+  They carry no `value` and no `onChange`: you bind those, in your element's own terms.
+- **`set(value)`** runs the command. It is stable for the node, and a refused command (a locked
+  rule) changes nothing.
+
+```tsx
+import { useRuleOperator } from "@fragiola/query-builder-react";
+
+function OperatorSelect() {
+    const { state, props, set } = useRuleOperator();
+    return (
+        <select
+            {...props}
+            aria-label="Operator"
+            value={state.operator}
+            onChange={(event) => set(event.target.value)}
+        >
+            {state.operators.map((operator) => (
+                <option key={operator} value={operator}>
+                    {OPERATOR_LABELS[operator] ?? operator}
+                </option>
+            ))}
+        </select>
+    );
+}
+```
+
+## What each state holds
+
+| hook | `state` |
+| --- | --- |
+| `useRuleField` | `field`, `fields` (every configured field's name), `disabled` |
+| `useRuleOperator` | `operator`, `operators` (the field's), `disabled` |
+| `useRuleValue` | `value`, `editor`, `arity`, `options`, `valueSource`, `disabled`, `invalid` |
+| `useRuleValueSource` | `valueSource`, `valueSources` (the field's), `disabled` |
+| `useGroupCombinator` | `combinator`, `combinators` (the configured ones), `disabled` |
+
+The options are names: their labels are yours, kept beside each field in your configuration.
+
+## The value control
+
+`useRuleValue` says which control the value needs, from the field's datatype and the operator:
+
+| `state.editor` | for | `state.value` |
+| --- | --- | --- |
+| `none` | `null`, `notNull` | `null`: render nothing |
+| `text`, `number`, `date` | a text, number or date field | a value, or an array for a `between` or an `in` |
+| `checkbox` | a boolean field | `true` or `false` |
+| `select` | a select field, or a `field` value source | one option's value |
+| `multiselect` | a select field under `in`, `notIn` | an array of options' values |
+
+`state.arity` says how many values: `0`, `1`, `2` for a `between`, `"n"` for an `in`.
+`state.options` are a select's options (option groups kept), or, for a `field` value source, the
+fields it may name as `{ value: name }`.
+
+`set` takes a JSON value of the operator's shape: a `between` takes two bounds and an `in` a list,
+never a joined string. A number input gives text; convert it before `set`, so the document holds
+a number:
+
+```tsx
+import { type JsonValue, type RuleValueState, useRuleValue } from "@fragiola/query-builder-react";
+
+const typed = (state: RuleValueState, text: string): JsonValue =>
+    state.editor === "number" && text !== "" ? Number(text) : text;
+
+function ValueEditor() {
+    const control = useRuleValue();
+    const { state } = control;
+    if (state.arity === 0) return null;
+    if (state.arity === 2) return <Bounds control={control} />;
+    if (state.arity === "n") return <List control={control} />;
+    return <Single control={control} />;
+}
+```
+
+## Between: two inputs
+
+A `between` (and `notBetween`) holds `[from, to]`. Render an input per bound, and set the pair:
+
+```tsx
+type ValueControl = ReturnType<typeof useRuleValue>;
+
+function Bounds({ control }: { control: ValueControl }) {
+    const { state, props, set } = control;
+    const [from = "", to = ""] = Array.isArray(state.value) ? state.value : [];
+    const bound = (label: string, value: JsonValue, at: 0 | 1) => (
+        <input
+            {...props}
+            aria-label={label}
+            type={state.editor === "date" ? "date" : "number"}
+            value={String(value ?? "")}
+            onChange={(event) => {
+                const next: JsonValue[] = [from, to];
+                next[at] = typed(state, event.target.value);
+                set(next);
+            }}
+        />
+    );
+    return (
+        <>
+            {bound("From", from, 0)}
+            <span aria-hidden>and</span>
+            {bound("To", to, 1)}
+        </>
+    );
+}
+```
+
+The formatters write numeric bounds in order (`18 AND 65` even from `[65, 18]`) unless their
+`preserveOrder` option keeps them as typed.
+
+## In: a list
+
+An `in` (and `notIn`) holds an array. On a select field (`editor` is `multiselect`), a checkbox
+per option is a clear control:
+
+```tsx
+function List({ control }: { control: ValueControl }) {
+    const { state, props, set } = control;
+    const chosen = Array.isArray(state.value) ? state.value : [];
+    return (
+        <fieldset {...props} aria-label="Values">
+            {flat(state.options).map((option) => (
+                <label key={String(option.value)}>
+                    <input
+                        type="checkbox"
+                        disabled={props.disabled}
+                        checked={chosen.includes(option.value)}
+                        onChange={(event) =>
+                            set(
+                                event.target.checked
+                                    ? [...chosen, option.value]
+                                    : chosen.filter((each) => each !== option.value),
+                            )
+                        }
+                    />
+                    {String(option.label ?? option.value)}
+                </label>
+            ))}
+        </fieldset>
+    );
+}
+```
+
+On a text or number field, a list of typed values (chips, one input per value) works the same
+way: `set` the whole new array. The [multi-value](/examples/multi-value) example shows the three.
+
+<Example id="multi-value" />
+
+## Compare with another field
+
+A field whose `valueSources` include `"field"` can compare with another field: `price < listPrice`.
+`useRuleValueSource` gives the choice; once the source is `field`, the value control's `editor` is
+`select` and its `options` are the fields `comparableFields` allows, so the same value control
+renders a field select:
+
+```tsx
+import { useRuleValueSource } from "@fragiola/query-builder-react";
+
+function SourceToggle() {
+    const { state, props, set } = useRuleValueSource();
+    if (state.valueSources.length < 2) return null;
+    return (
+        <select
+            {...props}
+            aria-label="Compare with"
+            value={state.valueSource}
+            onChange={(event) => set(event.target.value === "field" ? "field" : "value")}
+        >
+            <option value="value">a value</option>
+            <option value="field">another field</option>
+        </select>
+    );
+}
+```
+
+Switching the source resets the value: to the first comparable field, or to the field's default.
+The [compare fields](/examples/compare-fields) example labels each option with the field's own
+label.
+
+<Example id="compare-fields" />
+
+## The combinator as a select
+
+`QueryBuilder.Combinator` is a button that cycles the combinators. For a select or a segmented
+control, use `useGroupCombinator` on your own element:
+
+```tsx
+import { useGroupCombinator } from "@fragiola/query-builder-react";
+
+function CombinatorSelect() {
+    const { state, props, set } = useGroupCombinator();
+    return (
+        <select
+            {...props}
+            aria-label="Combinator"
+            value={state.combinator}
+            onChange={(event) => set(event.target.value)}
+        >
+            {state.combinators.map((combinator) => (
+                <option key={combinator} value={combinator}>
+                    {combinator.toUpperCase()}
+                </option>
+            ))}
+        </select>
+    );
+}
+```
+
+## One control per render
+
+Each hook subscribes to its own slice of its node: typing in a value re-renders that value
+control only, not the rule, its other controls, its siblings or its groups
+([Performance](/docs/concepts/performance)). Keep each control in a component of its own, as
+above, so a keystroke renders nothing else.

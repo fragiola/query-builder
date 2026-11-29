@@ -1,0 +1,97 @@
+---
+title: QueryBuilder.Group
+description: A group of rules and groups joined by a combinator - a role="group" element with its state in data attributes. It defaults to the root group.
+---
+
+`QueryBuilder.Group` renders one group of the query: a `div` with `role="group"`, holding what you
+give it, usually a header (its `QueryBuilder.Combinator`, `QueryBuilder.Not`, your add and remove
+buttons) and its `QueryBuilder.Rules`. Without `nodeId` it is the root group; a nested group is the
+same component with the `nodeId` that `QueryBuilder.Rules` gives you.
+
+## Behaviour
+
+- It is `role="group"` (there is no WAI-ARIA pattern for a query builder): name it yourself, with
+  `aria-label` or `aria-labelledby` its header. The package writes no text.
+- The parts inside it (`Rules`, `Combinator`, `Not`, `Handle`, `DropIndicator`, and the hooks
+  `useGroup`, `useGroupCombinator`) belong to it without a `nodeId` of their own.
+- It re-renders only when what it shows changes (its combinator, its negation, its flags, its
+  place): an edit inside it never re-renders it.
+- A disabled group (or one under a disabled group) refuses every edit under it, and a muted one is
+  left out of the formats: both are in its state and attributes.
+
+It renders `data-query-builder-part="group"`, `role="group"`, `data-node-id`, and
+`data-query-builder-path` (`/` for the root, `/0/2` for the root's first child's third). Its
+boolean state, present or absent: `data-not`, `data-disabled`, `data-muted` (it or an ancestor),
+`data-invalid` (its own validation: the combinator and your validator) and, with
+`dragAndDrop()`, `data-dragging`.
+
+## Usage
+
+```tsx title="group-block.tsx"
+import {
+    QueryBuilder,
+    type QueryBuilderChild,
+    useGroup,
+    useQueryBuilder,
+} from "@fragiola/query-builder-react";
+
+function renderChild(child: QueryBuilderChild) {
+    return child.type === "group" ? <GroupBlock nodeId={child.id} /> : <RuleRow nodeId={child.id} />;
+}
+
+export function GroupBlock({ nodeId }: { nodeId?: string }) {
+    const { model } = useQueryBuilder();
+    const { state } = useGroup(nodeId);
+    return (
+        <QueryBuilder.Group
+            nodeId={nodeId}
+            aria-label={state.level === 1 ? "Query" : `Group at level ${state.level}`}
+            className={(group) => (group.not ? "group negated" : "group")}
+        >
+            <div className="header">
+                <QueryBuilder.Not>NOT</QueryBuilder.Not>
+                <QueryBuilder.Combinator>{state.combinator.toUpperCase()}</QueryBuilder.Combinator>
+                <button
+                    type="button"
+                    onClick={() => model.run("rule.add", { groupId: state.nodeId })}
+                >
+                    Add rule
+                </button>
+            </div>
+            <QueryBuilder.Rules className="rules">{renderChild}</QueryBuilder.Rules>
+        </QueryBuilder.Group>
+    );
+}
+
+function RuleRow({ nodeId }: { nodeId: string }) {
+    return <QueryBuilder.Rule nodeId={nodeId}>{/* the rule's controls */}</QueryBuilder.Rule>;
+}
+```
+
+[Nested groups](/examples/nested-groups) shows groups inside groups, each with its own header.
+
+## Props
+
+The group's own props (`GroupProps<T>`). It also takes the
+[common props](/docs/api/root#common-props) and every `div` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the root group | the group |
+| `children` | `ReactNode` | | its header (combinator, not, your buttons) and its `QueryBuilder.Rules` |
+
+## State
+
+What `className`, `style` and `render` receive (`GroupState<T>`, the same as
+[`useGroup`](/docs/api/hooks#usegroup)'s):
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the group's id |
+| `path` | `string` | its place from the root: `/` for the root, `/0/2` |
+| `level` | `number` | how deep it is: 1 for the root |
+| `combinator` | `T["combinator"]` | its combinator (`and`, `or`, or one of yours) |
+| `not` | `boolean` | it is negated |
+| `disabled` | `boolean` | it or an ancestor is disabled: it refuses edits |
+| `muted` | `boolean` | it or an ancestor is muted: the formats leave it out |
+| `invalid` | `boolean` | its own validation failed |

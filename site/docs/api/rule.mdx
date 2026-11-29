@@ -1,0 +1,103 @@
+---
+title: QueryBuilder.Rule
+description: A rule's element - its state in data attributes, its place in the query, and the node the part hooks of its controls read.
+---
+
+`QueryBuilder.Rule` renders one rule: a `div` with what you give it, usually its
+`QueryBuilder.Handle`, your field, operator and value controls, and a remove button. It renders no
+control itself: each control is your own element wired by a part hook (`useRuleField`,
+`useRuleOperator`, `useRuleValue`, `useRuleValueSource`), which reads the rule from here
+([controls](/docs/concepts/controls)).
+
+## Behaviour
+
+- Its `nodeId` is the one `QueryBuilder.Rules` gives you (`child.id`).
+- Typing in a value re-renders that value's control only: the rule element, its other controls,
+  its siblings and its ancestors keep their render.
+- A removal changes the path of the siblings after it: their rule element renders once for the
+  new `data-query-builder-path`, their controls do not.
+- A disabled rule (or one in a disabled group) refuses every edit, and its controls' props carry
+  `disabled`.
+
+It renders `data-query-builder-part="rule"`, `data-node-id` and `data-query-builder-path`
+(`/0/2`), and its boolean state, present or absent: `data-disabled`, `data-muted` (it or an
+ancestor), `data-invalid` (its validation failed) and, with `dragAndDrop()`, `data-dragging`.
+
+## Usage
+
+```tsx title="rule-row.tsx"
+import {
+    QueryBuilder,
+    useQueryBuilder,
+    useRuleField,
+    useRuleValue,
+} from "@fragiola/query-builder-react";
+
+export function RuleRow({ nodeId }: { nodeId: string }) {
+    const { model } = useQueryBuilder();
+    return (
+        <QueryBuilder.Rule
+            nodeId={nodeId}
+            className={(state) => (state.invalid ? "rule invalid" : "rule")}
+        >
+            <FieldSelect />
+            <ValueInput />
+            <button
+                type="button"
+                aria-label="Remove rule"
+                onClick={() => model.run("node.remove", { nodeId })}
+            >
+                ×
+            </button>
+        </QueryBuilder.Rule>
+    );
+}
+
+function FieldSelect() {
+    const { state, props, set } = useRuleField();
+    return (
+        <select {...props} aria-label="Field" value={state.field} onChange={(e) => set(e.target.value)}>
+            {state.fields.map((name) => (
+                <option key={name} value={name}>
+                    {name}
+                </option>
+            ))}
+        </select>
+    );
+}
+
+function ValueInput() {
+    const { state, props, set } = useRuleValue();
+    return (
+        <input
+            {...props}
+            aria-label="Value"
+            value={String(state.value ?? "")}
+            onChange={(e) => set(e.target.value)}
+        />
+    );
+}
+```
+
+## Props
+
+The rule's own props (`RuleProps`). It also takes the [common props](/docs/api/root#common-props)
+and every `div` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | required | the rule, as `QueryBuilder.Rules` gives it (`child.id`) |
+| `children` | `ReactNode` | | its handle and your controls |
+
+## State
+
+What `className`, `style` and `render` receive (`RuleState`, the same as
+[`useRule`](/docs/api/hooks#userule)'s):
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the rule's id |
+| `path` | `string` | its place from the root: `/0/2` |
+| `disabled` | `boolean` | it or an ancestor is disabled: it refuses edits |
+| `muted` | `boolean` | it or an ancestor is muted: the formats leave it out |
+| `invalid` | `boolean` | its validation failed (`model.get("validation-by", { nodeId })` says why) |

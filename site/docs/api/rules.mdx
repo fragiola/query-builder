@@ -1,0 +1,95 @@
+---
+title: QueryBuilder.Rules
+description: A group's children as a role="list", each child in a listitem element, rendered by your function and called again only for a new child.
+---
+
+`QueryBuilder.Rules` renders a group's children: a `div` with `role="list"`, and for each child an
+item element (`role="listitem"`) with what your `children` function returns for it. The function
+gets a child reference, `{ id, type }`, and you own the recursion: a child group renders its own
+`QueryBuilder.Group` and `QueryBuilder.Rules`.
+
+## Behaviour
+
+- It re-renders only when the group's children change (an add, a removal, a move), and then calls
+  `children` for the new children only. An edit inside a child re-renders none of its siblings.
+- `children` is called again only when the function or the child changes. Pass a **stable**
+  function, declared outside the component or wrapped in `useCallback`, so a re-render of your
+  component calls no child again.
+- The child reference is the same object while it is the same node. It is not the node itself:
+  the node is a new object on every edit, which would call your function on every keystroke. Your
+  components read what they show through the part hooks (`useRule`, `useRuleValue`, …).
+- `item` gives every item element its props (`className`, `style`, `render`, …): pass a stable
+  object too. Its `className` and `style` functions receive the child reference.
+
+It renders `data-query-builder-part="rules"`, `role="list"`, `data-node-id` (the group),
+`data-empty` when the group has no child and, with `dragAndDrop()`, `data-drop-target` while a
+drop would land in this group. Each item element renders `data-query-builder-part="item"`,
+`role="listitem"` and `data-node-id` (the child).
+
+## Usage
+
+```tsx title="group-children.tsx"
+import { QueryBuilder, type QueryBuilderChild } from "@fragiola/query-builder-react";
+
+// stable: declared outside the component, it reads only its argument
+function renderChild(child: QueryBuilderChild) {
+    return child.type === "group" ? <GroupBlock nodeId={child.id} /> : <RuleRow nodeId={child.id} />;
+}
+
+const ITEM = { className: "item" };
+
+export function GroupChildren() {
+    return (
+        <QueryBuilder.Rules
+            item={ITEM}
+            className={(state) => (state.empty ? "rules empty" : "rules")}
+        >
+            {renderChild}
+        </QueryBuilder.Rules>
+    );
+}
+
+function GroupBlock({ nodeId }: { nodeId: string }) {
+    return (
+        <QueryBuilder.Group nodeId={nodeId} aria-label="Group">
+            <GroupChildren />
+        </QueryBuilder.Group>
+    );
+}
+
+function RuleRow({ nodeId }: { nodeId: string }) {
+    return <QueryBuilder.Rule nodeId={nodeId}>{/* the rule's controls */}</QueryBuilder.Rule>;
+}
+```
+
+`[data-empty]` is where an empty group's placeholder goes (`.rules[data-empty]::after`), with
+your words.
+
+## Props
+
+The list's own props (`RulesProps`). It also takes the [common props](/docs/api/root#common-props)
+and every `div` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group` | the group |
+| `children` | `(child: QueryBuilderChild) => ReactNode` | required | renders a child, inside its item element; pass a stable function |
+| `item` | `Omit<PrimitiveProps<ItemState>, "ref">` | | the props of every item element: `className`, `style`, `render` (a stable object) |
+
+## State
+
+What `className`, `style` and `render` receive (`RulesState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the group's id |
+| `empty` | `boolean` | the group has no child |
+| `dropTarget` | `boolean` | a drag would drop into this group (with `dragAndDrop()`) |
+
+Each item element's `className`, `style` and `render` receive its child (`ItemState`, the same as
+`QueryBuilderChild`):
+
+| field | type | description |
+| --- | --- | --- |
+| `id` | `string` | the child's id |
+| `type` | `"rule" \| "group"` | what the child is |

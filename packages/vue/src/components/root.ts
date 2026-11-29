@@ -166,7 +166,9 @@ export const Root: QueryBuilderComponent<RootProps, RootSlots, RootEmits> =
                     context: instance.value.context,
                     as: props.as,
                     attrs,
-                    slots,
+                    // a new object each render: Root renders again for a dynamic slot, and so
+                    // must its element (Vue updates the slots object in place)
+                    slots: { default: slots.default, render: slots.render },
                     announce,
                 });
         },

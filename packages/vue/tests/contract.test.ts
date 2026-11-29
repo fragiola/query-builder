@@ -208,6 +208,23 @@ describe("the primitive contract", () => {
         expect((part("value", "r1") as HTMLInputElement).disabled).toBe(false);
     });
 
+    it("renders the root's slots again when they change (a dynamic slot)", async () => {
+        const model = modelOf();
+        mount(
+            view(
+                "Dynamic",
+                `<QueryBuilder.Root :model="model">
+                    <template v-if="flag" #default><span>A</span></template>
+                    <template v-else #default><span>B</span></template>
+                </QueryBuilder.Root>`,
+                { props: ["model", "flag"] },
+            ),
+            { props: { model, flag: true }, attachTo: document.body },
+        ).setProps({ flag: false });
+        await flush();
+        expect(part("root").textContent).toBe("B");
+    });
+
     it("is a new query builder for a new model", async () => {
         const first = modelOf();
         const wrapper = mountApp({ model: first });

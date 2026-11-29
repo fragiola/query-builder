@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { has, useNodeId, useNodeSnapshot } from "../composables/internal";
 import { useQueryBuilderContext } from "../context";
 import {
@@ -60,13 +60,16 @@ export const Handle: QueryBuilderComponent<HandleProps, HandleSlots> =
             const ref = (value: unknown) => {
                 element = toElement(value) ?? element;
             };
-            onMounted(() => {
+            const mounted = () => {
                 // a node moved with the focus on its handle (a keyboard drop) keeps it in its new
                 // place: its old handle went away in the same flush
                 if (store.lost === id()) engine.run("focus", { nodeId: id() });
                 // a node added from the keyboard gets the focus once its handle is there
                 store.flush();
-            });
+            };
+            onMounted(mounted);
+            // a handle given another node is that node's handle now
+            watch(id, mounted, { flush: "post" });
             onBeforeUnmount(() => {
                 if (element !== element?.ownerDocument.activeElement) return;
                 // only for the flush unmounting it: a later mount takes nothing back

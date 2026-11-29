@@ -20,8 +20,8 @@ each framework has a thin adapter.
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
 | `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.8), the dev proxy, the docs and the repository's script tests | |
 
-Today `packages/core`, `packages/react`, `apps/playground`, `examples/shared`, `examples/react` and
-`site` exist.
+Today `packages/core`, `packages/react`, `packages/vue`, `apps/playground`, `examples/shared`,
+`examples/react`, `examples/vue` and `site` exist.
 
 ## Non-negotiable rules
 
@@ -296,6 +296,66 @@ that shadows a core one), with the core's subpaths mirrored (`/drag-and-drop` ad
 - **A press inside a handle starts a drag** (Issue #6): `dragAndDrop()` finds the handle with
   `closest`, so an icon inside it works (a fix in the core's `/drag-and-drop`, not the root).
 
+## The Vue adapter
+
+`@fragiola/query-builder-vue` (Epic #12, Issue #10): the React adapter's public shape in Vue 3.5
+idioms (`../guidelines/components/primitives.md#in-vue-and-angular`), the core re-exported whole
+(`tests/index.test.ts`) and its subpaths mirrored (`/drag-and-drop` adds `DropIndicator`).
+
+- **Primitives** (`src/components/`, `.ts` render functions, `definePrimitive` from Calendar):
+  `Root` (`model`, `features`, `@announce`), `Group`, `Rules`, `Rule`, `Handle`, `Combinator`,
+  `Not` and, on `/drag-and-drop`, `DropIndicator`, the same parts, roles and attributes as React's.
+  The contract in Vue's terms (`tests/contract.test.ts`): `as` (a tag or a component) and the
+  `#render="{ props, state, children }"` scoped slot replace `render`; plain `class`/`style` merged
+  as Vue merges them (no function form: state looks go through `data-*` or the slot's `state`);
+  listeners composed internal first; a template ref is the part's component (`$el` its element).
+  `Rules`' default scoped slot is React's children function (`v-slot="{ child }"`, the same
+  `{ id, type }` object while the child is); `item` is an attributes object for every item element.
+  `Combinator`, `Not`, `Handle`, `Group` and `Rule` give their state to their default slot
+  (`v-slot="{ combinator }"`). `Rule`'s `nodeId` defaults to the enclosing item's.
+- **Composables** (`src/composables/`, D10): `useRuleField`, `useRuleOperator`, `useRuleValue`,
+  `useRuleValueSource`, `useGroupCombinator` give `{ state, props, set }` (`state` and `props`
+  computed refs, `v-bind="props"`), `useGroup`, `useRule` `{ state, props }`, `useQueryBuilder`
+  `{ model, engine }`. A node id is a value, a ref or a getter; it defaults to the enclosing node,
+  else the root group.
+- **Per-node subscriptions on shallow refs** (D5, `src/utils/node-store.ts`): React's commit walk,
+  each node's version a `shallowRef` that only its parts' computeds read; the query, the model and
+  the engine never enter Vue's reactivity. Each part's snapshot is a computed that keeps its
+  previous object while nothing in it differs (Vue 3.4's computed `oldValue`), so a render that
+  reads it re-runs only when what it shows changed. Gates: `tests/render-counts.test.ts` (H1, H5,
+  React's results: the same components render, named `QueryBuilder<Part>`) and
+  `tests/view-reads.test.ts`, on templates compiled at runtime (stable slots, as an SFC's).
+
+### Decisions taken in Epic #12
+
+- **No `v-model:query`** (Issue #10; the Epic's scope named it): the React adapter's decision holds
+  (the model is the app's, the core has no command that replaces the whole query). A new model is a
+  new query builder: `Root` remounts what is inside it on a new model or another list of features
+  (by names), so an app keeps a restored model in a `shallowRef`.
+- **A slot as React's children function** (Issue #10): `Rules` hands each item one function for its
+  life when its slots are a template's stable ones (Vue's `SlotFlags.STABLE`, or `$stable` on a
+  render function's), else the slot itself, so a dynamic slot renders every child again
+  (Calendar's `memoSlot`, the identity contract of `../guidelines/components/primitives.md#composition`).
+  No `MemoCall` component: Vue skips a child component whose props did not change, so an item calls
+  its slot in its own render and tracks the app state the slot reads there.
+- **One flush of the engine per tick of mounts** (Issue #10): `engine.adapter.flush()` looks the
+  handles up in the document, so a flush per mounted handle cost a 1,000-rule mount O(n²) in Vue,
+  whose root attaches before its children mount (React attaches after). The store batches the
+  mounts' flushes into one microtask; a handle that unmounts with the focus still takes it back
+  when its node mounts again in the same flush (`store.lost`).
+- **A part's attributes hold no absent key** (Issue #11): `v-bind` of an `undefined` overrides
+  what the app's component sets (a `role="switch"` came out `undefined` on Reka UI's switch), so
+  the snapshot drops the core record's `undefined` entries. React's spread is unaffected.
+- **No `typedQueryBuilder<Types>()`**: the composables take the registry as a type argument
+  (`useRuleField<Types>()`), as React's hooks; the primitives are not generic (a render-function
+  component cannot infer them from a template) and nothing they take needs the registry.
+- **The Vue examples' kit is Calendar's Vue kit** (Issue #11): Fragiola UI is React-only, so
+  `examples/vue/src/components` holds the pieces the examples use over Reka UI 2.11.0 with the
+  React kit's classes (Calendar's ports of `Clickable`, `Input`, `Field`, `Select`, `Checkbox`,
+  `SegmentedControl`, plus `Switch`, `Badge` and `Textarea` written here); the families, `cn` and
+  the palettes are copies of examples/react's vendored files (`tests/vendored.test.ts`). The select
+  wears the newer registry's positioner classes (`isolate z-50 outline-none`) on Reka's content.
+
 ## Examples and the playground
 
 Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):
@@ -306,13 +366,20 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
   and elbow radius, handle size, drop indicator, combinator case), the embed protocol, the manifest
   and loader generator, and every Playwright spec (smoke in every theme with axe, themes on computed
   styles, iframe and messages, `examples/<slug>.spec.ts`), run against each framework's embed.
-  `COMPLETE_FRAMEWORKS` is React today.
+  `COMPLETE_FRAMEWORKS` is React and Vue today.
 - `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the fifteen examples
   (`src/examples/<slug>/`, README), `_kit/` (the demo's fields and labels, its queries, the
   announcements in words, the undo history, persistence: app policy as copyable code), Fragiola UI
   vendored from the registry's default base (`scripts/vendor-fragiola.ts`, committed copies), and
   the contract tests (`tests/examples.test.ts`: copyable imports, the code panel's files, the kit;
   `tests/themes.test.ts`: tokens and no fixed colour). Dev port 5198.
+- `examples/vue` (`examples-vue`, Epic #12, Issue #11; Calendar's Vue app): every example id of
+  examples/react as `src/examples/<slug>/index.vue` with sibling SFCs (one per React component,
+  kebab-case), React's `styles.ts` and framework-free modules copied (the tests compare them),
+  `_kit/` React's with the package's name changed, the kit pieces over Reka UI. Every shared spec
+  runs unchanged against it, none skipped. TypeScript 6.0.3 and `vue-tsc` 3.3.14 in this app only
+  (vue-tsc does not run on TypeScript 7); `packages/vue` is plain `.ts` and typechecks with
+  TypeScript 7's `tsc`.
 - `apps/playground` (`pnpm dev`, port 5173): every example rendered in place with the themes, the
   dev-only scenarios (`src/scenarios/`: a 1,000-rule query) and the unstyled fixture
   (`fixtures/bare/`) its suite drives: the structure's keyboard (D8), drag and drop, focus kept
@@ -335,9 +402,9 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
 ## The site export
 
 Epic #9, Issue #8 (from Calendar's `site/`, contract v1.8 per `../www/CONTRACT.md`):
-`pnpm site:export --base /query-builder --out <dir>` builds the packages and the React embed (under
-`/query-builder/embed/react/`, with its `manifest.json`), copies `site/docs`, writes `project.json`
-(`frameworks: ["react"]`: Vue and Angular join with their Epics) and `examples.json` (the three
+`pnpm site:export --base /query-builder --out <dir>` builds the packages and each framework's embed (under
+`/query-builder/embed/<framework>/`, with its `manifest.json`), copies `site/docs`, writes `project.json`
+(`frameworks: ["react", "vue"]`: Angular joins with its Epic) and `examples.json` (the three
 levels, the five themes with their CSS), then validates the output against the contract
 (`site/contract.ts`, the version read from `../www/CONTRACT.md` when checked out, pinned `1.8` in
 CI) and exits non-zero on any problem. `pnpm site:dev` serves the embed with hot reload on port 5198
@@ -346,10 +413,12 @@ behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<fra
 The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
 datatypes, validation, controls, composition, the primitive contract, keyboard and accessibility,
 performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo), the
-React primitives and hooks, and the core (model, commands — generated —, engine, JSON document,
+React primitives and hooks, the Vue primitives and composables (`api/vue.mdx`; every page with
+framework code has a `<Framework name="react">` and a `<Framework name="vue">` variant), and the core (model, commands — generated —, engine, JSON document,
 formats). `site/tests/contract.test.ts` validates the export in memory and the Epic's pages;
 `site/tests/docs-reference.test.ts` fails when an export, a prop, a state field, a model or engine
-key, a format function or an example is missing from its page. Not now: the registration in
+key, a format function or an example is missing from its page (its "the Vue reference" block: every
+export and part of the Vue package on `api/vue.mdx`). Not now: the registration in
 `../www/projects.json` (fragiola/www#98).
 
 ## Budgets
@@ -399,17 +468,17 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | `pnpm check:commands` | builds the core, then `packages/core/scripts/generate-command-docs.ts --check`: fails when `site/docs/api/commands.mdx` drifts from the catalogue (`pnpm --filter @fragiola/query-builder generate:commands` rewrites it) |
 | `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
 | `pnpm check:fix` | Biome check with auto-fix |
-| `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included) |
-| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `examples-shared` and `examples-react` (the metadata, the themes and their contrast, the examples' contract), `playground`, and `site` (the repository's script tests) |
+| `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included; `examples/vue`: `vue-tsc` on TypeScript 6.0.3) |
+| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `vue` (the same in jsdom with `@vue/test-utils`, templates compiled at runtime by Vue's full build, and a server render in node), `examples-shared`, `examples-react` and `examples-vue` (the metadata, the themes and their contrast, the examples' contract; Vue's: the copies of React's styles, kit and vendored files), `playground`, and `site` (the repository's script tests) |
 | `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
 | `pnpm build` | `pnpm -r build` (tsdown), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
 | `pnpm size` | the size budgets of `size-budgets.json` (a gate) and every built file's size: after `pnpm build` |
-| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (React: a scratch Vite + React app on the adapter's tarball only, typechecked, built and loaded by its dev server; `scripts/check-package.ts`) |
+| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (a scratch app on the adapter's tarball only, typechecked, built and loaded by its dev server: React's a Vite + React app; Vue's a Vite + Vue app of single-file components, checked by `vue-tsc` against the published types, its pins examples/vue's; `scripts/check-package.ts`) |
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
 | `pnpm e2e` | the Playwright suites of the playground and the examples apps |
 | `pnpm site:export --base /query-builder --out <dir>` | the site export (contract v1.8), self-validated |
-| `pnpm site:dev` | the embed with hot reload on port 5198, under `/query-builder/embed/react/`, for www in dev |
+| `pnpm site:dev` | every framework's embed with hot reload on port 5198, under `/query-builder/embed/<framework>/`, for www in dev |
 
 ## CI
 
@@ -436,6 +505,8 @@ change under `.github/workflows/` needs a token with the `workflow` scope, or a 
 ## Repository layout
 
 ```
+packages/vue/       @fragiola/query-builder-vue    src/components/ (the primitives, render functions), composables/, utils/
+                                              (the node store, render, primitive, memo-slot), one folder per subpath
 packages/react/     @fragiola/query-builder-react  src/components/ (the primitives), hooks/ (the part hooks),
                                               utils/ (the node store, use-render, merge-props), one folder per
                                               subpath (drag-and-drop, format/<format>, parse/<format>)
@@ -448,6 +519,8 @@ apps/playground/    playground (private)      src/ (the shell, scenarios/), fixt
 examples/shared/    examples-shared (private) src/meta/, src/themes/, src/embed/, scripts/, e2e/, tests/
 examples/react/     examples-react (private)  src/examples/<slug>/ and _kit/, src/components/ (vendored Fragiola UI),
                                               src/embed/, scripts/vendor-fragiola.ts, tests/
+examples/vue/       examples-vue (private)    src/examples/<slug>/ (index.vue, sibling SFCs, React's styles.ts) and _kit/,
+                                              src/components/ (the kit over Reka UI), src/embed/, tests/
 site/               site                      export.ts, dev.ts, dev-proxy.ts, contract.ts, sources.ts, project.json,
                                               examples.json, docs/ (the pages; api/commands.mdx generated),
                                               tests/ (the script tests: layout, e2e selection, CI workflow, size gate,

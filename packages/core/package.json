@@ -48,6 +48,48 @@
             "import": "./dist/drag-and-drop.js",
             "default": "./dist/drag-and-drop.js"
         },
+        "./format/sql": {
+            "@fragiola/source": "./src/format/sql/index.ts",
+            "types": "./dist/format-sql.d.ts",
+            "import": "./dist/format-sql.js",
+            "default": "./dist/format-sql.js"
+        },
+        "./format/mongodb": {
+            "@fragiola/source": "./src/format/mongodb/index.ts",
+            "types": "./dist/format-mongodb.d.ts",
+            "import": "./dist/format-mongodb.js",
+            "default": "./dist/format-mongodb.js"
+        },
+        "./format/jsonlogic": {
+            "@fragiola/source": "./src/format/jsonlogic/index.ts",
+            "types": "./dist/format-jsonlogic.d.ts",
+            "import": "./dist/format-jsonlogic.js",
+            "default": "./dist/format-jsonlogic.js"
+        },
+        "./format/cel": {
+            "@fragiola/source": "./src/format/cel/index.ts",
+            "types": "./dist/format-cel.d.ts",
+            "import": "./dist/format-cel.js",
+            "default": "./dist/format-cel.js"
+        },
+        "./parse/sql": {
+            "@fragiola/source": "./src/parse/sql/index.ts",
+            "types": "./dist/parse-sql.d.ts",
+            "import": "./dist/parse-sql.js",
+            "default": "./dist/parse-sql.js"
+        },
+        "./parse/jsonlogic": {
+            "@fragiola/source": "./src/parse/jsonlogic/index.ts",
+            "types": "./dist/parse-jsonlogic.d.ts",
+            "import": "./dist/parse-jsonlogic.js",
+            "default": "./dist/parse-jsonlogic.js"
+        },
+        "./parse/mongodb": {
+            "@fragiola/source": "./src/parse/mongodb/index.ts",
+            "types": "./dist/parse-mongodb.d.ts",
+            "import": "./dist/parse-mongodb.js",
+            "default": "./dist/parse-mongodb.js"
+        },
         "./package.json": "./package.json"
     },
     "files": [
@@ -72,6 +114,41 @@
                 "types": "./dist/drag-and-drop.d.ts",
                 "import": "./dist/drag-and-drop.js",
                 "default": "./dist/drag-and-drop.js"
+            },
+            "./format/sql": {
+                "types": "./dist/format-sql.d.ts",
+                "import": "./dist/format-sql.js",
+                "default": "./dist/format-sql.js"
+            },
+            "./format/mongodb": {
+                "types": "./dist/format-mongodb.d.ts",
+                "import": "./dist/format-mongodb.js",
+                "default": "./dist/format-mongodb.js"
+            },
+            "./format/jsonlogic": {
+                "types": "./dist/format-jsonlogic.d.ts",
+                "import": "./dist/format-jsonlogic.js",
+                "default": "./dist/format-jsonlogic.js"
+            },
+            "./format/cel": {
+                "types": "./dist/format-cel.d.ts",
+                "import": "./dist/format-cel.js",
+                "default": "./dist/format-cel.js"
+            },
+            "./parse/sql": {
+                "types": "./dist/parse-sql.d.ts",
+                "import": "./dist/parse-sql.js",
+                "default": "./dist/parse-sql.js"
+            },
+            "./parse/jsonlogic": {
+                "types": "./dist/parse-jsonlogic.d.ts",
+                "import": "./dist/parse-jsonlogic.js",
+                "default": "./dist/parse-jsonlogic.js"
+            },
+            "./parse/mongodb": {
+                "types": "./dist/parse-mongodb.d.ts",
+                "import": "./dist/parse-mongodb.js",
+                "default": "./dist/parse-mongodb.js"
             },
             "./package.json": "./package.json"
         }

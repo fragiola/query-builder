@@ -14,44 +14,37 @@
         {
             "name": "core /format/sql",
             "entry": "packages/core/dist/format-sql.js",
-            "maxBytes": 2048,
-            "pending": "Issue #4"
+            "maxBytes": 2048
         },
         {
             "name": "core /format/mongodb",
             "entry": "packages/core/dist/format-mongodb.js",
-            "maxBytes": 1536,
-            "pending": "Issue #4"
+            "maxBytes": 1536
         },
         {
             "name": "core /format/jsonlogic",
             "entry": "packages/core/dist/format-jsonlogic.js",
-            "maxBytes": 1536,
-            "pending": "Issue #4"
+            "maxBytes": 1536
         },
         {
             "name": "core /format/cel",
             "entry": "packages/core/dist/format-cel.js",
-            "maxBytes": 1536,
-            "pending": "Issue #4"
+            "maxBytes": 1536
         },
         {
             "name": "core /parse/sql",
             "entry": "packages/core/dist/parse-sql.js",
-            "maxBytes": 4096,
-            "pending": "Issue #4"
+            "maxBytes": 4096
         },
         {
             "name": "core /parse/jsonlogic",
             "entry": "packages/core/dist/parse-jsonlogic.js",
-            "maxBytes": 1536,
-            "pending": "Issue #4"
+            "maxBytes": 1536
         },
         {
             "name": "core /parse/mongodb",
             "entry": "packages/core/dist/parse-mongodb.js",
-            "maxBytes": 1536,
-            "pending": "Issue #4"
+            "maxBytes": 1536
         },
         {
             "name": "core /drag-and-drop",

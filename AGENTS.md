@@ -194,6 +194,24 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
 - **A feature entry shares no chunk with the root** (Issue #3): a runtime import of a root module
   from a subpath makes tsdown split a shared chunk, measured at ~150 B more for the root (chunk
   imports and exports). `dragAndDrop()` builds its own results and imports only types.
+- **The formats** (Issue #4, D6, D7): every formatter returns its output and `skipped`
+  (`{ nodeId, reason }`: `unknown-field`, `unknown-operator`, `invalid-value`,
+  `unknown-combinator`); every parser returns `{ query, issues }` (`query` a document without ids,
+  the model makes them; `null` with the issue that stopped it, `at` an offset or a JSON path). A
+  number field's numeric strings are written as numbers; a `between`'s numeric bounds are sorted
+  unless `preserveOrder`; an empty group is its identity (`1 = 1`, `{}`, `true`/`false`). SQL and
+  CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
+  `$eq`/`$ne`/…, text operators as escaped regexes (`^…` and `…$` anchored), `between` as
+  `$gte`+`$lte`, `notBetween` as `$or` of `$lt`/`$gt`, a negated group as `$nor` (never `$not`,
+  which takes one field's operators), a field value source as `$expr`. JsonLogic: standard
+  operations only (`in` for substrings and lists, `substr` compared for starts and ends, the
+  three-argument `<=` for between, `!` for negation), so any engine runs it. CEL: `&&`/`||`,
+  method calls for text, `in` lists, double-quoted strings with CEL's escapes; a field that is not a
+  CEL identifier (dotted selections allowed) is skipped. Parsers read a negation of a single rule as
+  its opposite operator (`NOT a = 1` is `a != 1`), and `NOT ( … )` as a negated group.
+- **Formats and parsers share code only among themselves** (Issue #4): `src/format/shared/walk.ts`
+  and `src/parse/shared/nodes.ts` are chunks of their entries; neither imports a root module at run
+  time.
 - **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
   its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
   framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.

@@ -163,7 +163,9 @@ function parseSql(sql: string, options?: ParseSqlOptions): ParseResult;
 A SQL `WHERE` clause (a `SELECT … WHERE` prefix is skipped): `AND`, `OR` and `NOT` (`NOT` binds
 tighter than `AND`, `AND` than `OR`), parentheses, comparisons, `[NOT] LIKE … [ESCAPE …]`,
 `[NOT] IN (…)`, `[NOT] BETWEEN … AND …`, `IS [NOT] NULL`, quoted identifiers of every dialect,
-string, number, boolean and null literals, and the placeholders `?`, `$1`, `@p1` and `:p1`.
+string, number, boolean and null literals, and the placeholders `?`, `$1`, `@p1` and `:p1`. A
+keyword (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS`, `ESCAPE`) is a column only when
+quoted (`"in" = 1`); `formatSql` quotes every identifier, so its output always parses back.
 
 `ParseSqlOptions`:
 

@@ -32,7 +32,7 @@ export function useRule(ruleId?: string): UseRuleResult {
     return {
         state: {
             nodeId,
-            path: String(props["data-query-builder-path"]),
+            path: String(props["data-query-builder-path"] ?? ""),
             disabled: has(props, "disabled"),
             muted: has(props, "muted"),
             invalid: has(props, "invalid"),

@@ -7,8 +7,8 @@ import { type DivPrimitiveProps, useRenderElement } from "../utils/use-render";
 
 /** What a drop indicator shows. */
 export interface DropIndicatorState {
-    /** where the drop lands, relative to the node: `before`, `after` or `inside` */
-    readonly position: DropPosition;
+    /** where the drop lands, relative to the node: `before`, `after` or `inside` (null: no drop here, nothing rendered) */
+    readonly position: DropPosition | null;
     /** the drop copies (the copy modifier is held) */
     readonly copy: boolean;
 }
@@ -42,7 +42,7 @@ export function DropIndicator(props: DropIndicatorProps) {
         },
     );
     const element = useRenderElement("div", rest, {
-        state: drag as DropIndicatorState,
+        state: drag,
         props: {
             ...attributes,
             "aria-hidden": true,

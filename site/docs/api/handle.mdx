@@ -22,7 +22,8 @@ yours.
 - **Drag and drop** (with `dragAndDrop()`): a press that moves starts a pointer drag; Space
   grabs, Up and Down move through the places the node may take, Enter drops and Escape cancels
   ([drag and drop](/docs/guides/drag-and-drop)). A handle moved to another group keeps the focus.
-- Disabled with its node.
+- Marked `data-disabled` with its node; it stays focusable, so the structure's navigation still
+  reaches it.
 
 Name it yourself (`aria-label="Move rule: Age"`) and describe the keys with `aria-describedby`.
 It renders `data-query-builder-part="handle"`, `type="button"`, `data-node-id`, the roving

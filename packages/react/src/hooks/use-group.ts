@@ -44,7 +44,7 @@ export function useGroup<T extends QueryBuilderTypes = QueryBuilderTypes>(
             not: group?.type === "group" && !!group.not,
         };
     });
-    const path = String(props["data-query-builder-path"]);
+    const path = String(props["data-query-builder-path"] ?? "");
     return {
         state: {
             nodeId,

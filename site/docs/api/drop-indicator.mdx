@@ -83,5 +83,5 @@ What `className`, `style` and `render` receive (`DropIndicatorState`):
 
 | field | type | description |
 | --- | --- | --- |
-| `position` | `DropPosition` | where the drop lands, relative to the node: `before`, `after` or `inside` |
+| `position` | `DropPosition \| null` | where the drop lands, relative to the node: `before`, `after` or `inside` (null: nothing is rendered) |
 | `copy` | `boolean` | the drop copies (the copy modifier is held) |

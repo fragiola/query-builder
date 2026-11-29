@@ -28,7 +28,7 @@ export function useRuleField<T extends QueryBuilderTypes = QueryBuilderTypes>(
             }) as RuleControls<T>;
             return {
                 field: controls?.field,
-                fields: controls?.fields,
+                fields: controls?.fields ?? [],
                 disabled: !!controls?.disabled,
             };
         },

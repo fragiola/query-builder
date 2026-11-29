@@ -157,6 +157,9 @@ A parser knows its language, not your fields: a column you have no field for is 
 that field. The model loads it (validation marks it `unknown-field`, it never blocks), so check the
 fields yourself when a stranger's text is the input, as the example below does.
 
+A keyword (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS`, `ESCAPE`) is a column only when
+quoted: `age > AND` is an issue, `"in" = 1` a rule on the field `in`.
+
 Parsers read a negation of a single rule as its opposite operator (`NOT age = 30` is
 `age != 30`) and `NOT ( … )` as a negated group. `parseSql` reads the placeholders of a
 parameterized clause from its `params` option, so `parseSql(sql, { params })` reads back what

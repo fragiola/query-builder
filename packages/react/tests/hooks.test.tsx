@@ -134,8 +134,14 @@ describe("a node taken out", () => {
     it("tells a part hook given its id, which then shows it gone", () => {
         const model = modelOf();
         const value = spy(() => useRuleValue("r2"));
+        const field = spy(() => useRuleField("r2"));
+        const operator = spy(() => useRuleOperator("r2"));
         render(
-            <QueryBuilder.Root model={model}>{value.probe}</QueryBuilder.Root>,
+            <QueryBuilder.Root model={model}>
+                {value.probe}
+                {field.probe}
+                {operator.probe}
+            </QueryBuilder.Root>,
         );
         expect(value.seen.current?.state.value).toBe(30);
         act(() => {
@@ -145,5 +151,8 @@ describe("a node taken out", () => {
             value: null,
             editor: "none",
         });
+        // its option lists are empty, never undefined: an app's `.map` keeps working
+        expect(field.seen.current?.state.fields).toEqual([]);
+        expect(operator.seen.current?.state.operators).toEqual([]);
     });
 });

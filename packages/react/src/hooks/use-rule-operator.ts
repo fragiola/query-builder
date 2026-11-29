@@ -28,7 +28,7 @@ export function useRuleOperator<
             }) as RuleControls<T>;
             return {
                 operator: controls?.operator,
-                operators: controls?.operators,
+                operators: controls?.operators ?? [],
                 disabled: !!controls?.disabled,
             };
         },

@@ -162,6 +162,7 @@ describe("the React reference", () => {
     it("gives every part its page, its exact ## Props table, its state and its part name", () => {
         expect(PARTS).toEqual([
             "Combinator",
+            "Empty",
             "Group",
             "Handle",
             "Not",
@@ -335,15 +336,23 @@ describe("the Angular reference", () => {
             ),
             read(join(ANGULAR, "drag-and-drop/drop-indicator.directive.ts")),
         ].flatMap((source) =>
-            [...source.matchAll(/selector: "(?:ng-template)?\[(\w+)\]"/g)].map(
-                ([, name]) => name ?? "",
+            [...source.matchAll(/selector: "(ng-template)?\[(\w+)\]"/g)].map(
+                ([, template, name]) => ({
+                    name: name ?? "",
+                    // a structural directive's row is `*name`
+                    structural: template !== undefined,
+                }),
             ),
         );
-        expect(selectors).toHaveLength(14);
-        for (const name of selectors) {
-            const structural =
-                name === "queryBuilderChild" ||
-                name === "queryBuilderDropIndicator";
+        expect(selectors).toHaveLength(15);
+        expect(
+            selectors.filter((one) => one.structural).map((one) => one.name),
+        ).toEqual([
+            "queryBuilderChild",
+            "queryBuilderEmpty",
+            "queryBuilderDropIndicator",
+        ]);
+        for (const { name, structural } of selectors) {
             const row = structural ? `\\*${name}` : `\\[${name}\\]`;
             expect(mdx, name).toMatch(new RegExp(`^\\| \`${row}\` \\|`, "m"));
         }
@@ -544,7 +553,7 @@ describe("the examples", () => {
                 !name.startsWith("_") &&
                 statSync(join(EXAMPLES, name)).isDirectory(),
         );
-        expect(ids.length).toBe(15);
+        expect(ids.length).toBe(16);
         const pages = [...readPages(DOCS_DIR).values()];
         for (const id of ids) {
             expect(

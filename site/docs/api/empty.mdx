@@ -1,0 +1,125 @@
+---
+title: QueryBuilder.Empty
+description: A group's empty state - your message and actions, rendered only while the group has no children, beside its list.
+---
+
+`QueryBuilder.Empty` renders its children only while its group has no children: the root, for a
+query with no rules, or a group the user just added. What it shows (a message, "Add rule", "Add
+group") is yours: it has no text, no button and no role of its own. The [Empty state
+guide](/docs/guides/empty-state) shows it at work.
+
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props and slots. In Angular it is the structural `*queryBuilderEmpty`
+([Angular directives](/docs/api/angular)).
+
+## Behaviour
+
+- Its group is the enclosing `QueryBuilder.Group`, else the root group, or the one `nodeId` names.
+- Place it **beside** the group's `QueryBuilder.Rules`, never inside it: the list (`role="list"`)
+  holds only its items (`role="listitem"`).
+- It reads only whether its group is empty: adding or removing a second child, or editing a rule,
+  renders it no more. The empty to non-empty change renders it once.
+- An add from its buttons moves the focus to the new node's handle (D8's after-add rule), since the
+  button goes away with the empty state. An app without handles moves the focus into the new rule
+  itself (the examples' `focusAdded`).
+
+It renders `data-query-builder-part="empty"`, `data-node-id` (the group), the group's
+`data-query-builder-path` (`/` for the root) and `data-disabled` while the group is locked.
+
+## Usage
+
+<Framework name="react">
+
+```tsx title="group-block.tsx"
+import { QueryBuilder, useQueryBuilder } from "@fragiola/query-builder-react";
+
+export function GroupBlock({ nodeId }: { nodeId?: string }) {
+    return (
+        <QueryBuilder.Group nodeId={nodeId} aria-label="Query">
+            <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>
+            <QueryBuilder.Empty className="empty">
+                <EmptyState />
+            </QueryBuilder.Empty>
+        </QueryBuilder.Group>
+    );
+}
+
+function EmptyState() {
+    const { model } = useQueryBuilder();
+    return (
+        <>
+            <p>No rules yet.</p>
+            <button
+                type="button"
+                onClick={() => model.run("rule.add", { groupId: model.get("query").id })}
+            >
+                Add rule
+            </button>
+        </>
+    );
+}
+```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder, useQueryBuilder } from "@fragiola/query-builder-vue";
+import RuleRow from "./rule-row.vue";
+
+const { model } = useQueryBuilder();
+const add = () => model.run("rule.add", { groupId: model.get("query").id });
+</script>
+
+<template>
+    <QueryBuilder.Group aria-label="Query">
+        <QueryBuilder.Rules v-slot="{ child }">
+            <RuleRow :node-id="child.id" />
+        </QueryBuilder.Rules>
+        <QueryBuilder.Empty class="empty">
+            <p>No rules yet.</p>
+            <button type="button" @click="add">Add rule</button>
+        </QueryBuilder.Empty>
+    </QueryBuilder.Group>
+</template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```html title="group block (a template's part)"
+<div queryBuilderGroup aria-label="Query">
+    <div queryBuilderRules>
+        <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+            <app-rule [nodeId]="child.id" />
+        </div>
+    </div>
+    <div *queryBuilderEmpty class="empty">
+        <p>No rules yet.</p>
+        <button type="button" (click)="addRule()">Add rule</button>
+    </div>
+</div>
+```
+
+</Framework>
+
+## Props
+
+The element's own props (`EmptyProps`). It also takes the [common props](/docs/api/root#common-props)
+and every `div` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group`, else the root group | the group |
+| `children` | `ReactNode` | | what to show while the group has no children: yours |
+
+## State
+
+What `className`, `style` and `render` receive (`EmptyState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the group |

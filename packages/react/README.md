@@ -1,8 +1,8 @@
 # @fragiola/query-builder-react
 
 The React adapter of [Fragiola Query Builder](https://fragiola.com/query-builder): composable,
-headless primitives (`QueryBuilder.Root`, `Group`, `Rules`, `Rule`, `Handle`, `Combinator`, `Not`,
-and `DropIndicator` on `/drag-and-drop`) and part hooks (`useRuleField`, `useRuleOperator`,
+headless primitives (`QueryBuilder.Root`, `Group`, `Rules`, `Empty`, `Rule`, `Handle`,
+`Combinator`, `Not`, and `DropIndicator` on `/drag-and-drop`) and part hooks (`useRuleField`, `useRuleOperator`,
 `useRuleValue`, `useRuleValueSource`, `useGroupCombinator`, `useGroup`, `useRule`,
 `useQueryBuilder`) over `@fragiola/query-builder`, which it re-exports whole, with the core's
 formatters and parsers on the same subpaths. Every part subscribes to its own node: typing in a

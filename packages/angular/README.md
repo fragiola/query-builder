@@ -3,7 +3,7 @@
 The Angular adapter of [Fragiola Query Builder](https://fragiola.com/query-builder): standalone,
 zoneless attribute directives you put on your own elements (`QUERY_BUILDER`: `[queryBuilderRoot]`,
 `[queryBuilderGroup]`, `[queryBuilderRules]` with its `*queryBuilderChild` template and
-`[queryBuilderItem]`, `[queryBuilderRule]`, `[queryBuilderHandle]`, `[queryBuilderCombinator]`,
+`[queryBuilderItem]`, the empty state `*queryBuilderEmpty`, `[queryBuilderRule]`, `[queryBuilderHandle]`, `[queryBuilderCombinator]`,
 `[queryBuilderNot]`, the controls `[queryBuilderField]`, `[queryBuilderOperator]`,
 `[queryBuilderValue]`, `[queryBuilderValueSource]`, and `*queryBuilderDropIndicator` on
 `/drag-and-drop`) and injection functions (`injectRuleField`, `injectRuleOperator`,

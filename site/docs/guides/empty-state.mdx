@@ -1,0 +1,127 @@
+---
+title: Empty state
+description: Show your own message and add actions while a query, or a group, has no rules - and what an empty query writes in every format.
+---
+
+A query starts empty more often than not: a new filter, a builder cleared rule by rule, a group
+the user just added. The empty state is yours to show, with `QueryBuilder.Empty`
+(`*queryBuilderEmpty` in Angular): it renders its content only while its group has no children,
+and has no text or button of its own.
+
+<Example id="empty-query" />
+
+## Where it goes
+
+Put it in the group, **beside** its `QueryBuilder.Rules`, never inside it: the list is a
+`role="list"` of `listitem`s, and an empty state is none of them. Its group is the enclosing one,
+so the same group component gives the root and every nested group its own empty state: a full
+message and both add actions at the root, a compact line in a nested group.
+
+<Framework name="react">
+
+```tsx title="group-block.tsx"
+import { QueryBuilder, useGroup } from "@fragiola/query-builder-react";
+
+export function GroupBlock({ nodeId }: { nodeId?: string }) {
+    const { state } = useGroup(nodeId);
+    const root = state.level === 1;
+    return (
+        <QueryBuilder.Group nodeId={nodeId} aria-label={root ? "Query" : `Group at level ${state.level}`}>
+            {/* … the header: combinator, add and remove buttons */}
+            <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>
+            <QueryBuilder.Empty className={root ? "empty" : "empty nested"}>
+                <EmptyState groupId={state.nodeId} root={root} />
+            </QueryBuilder.Empty>
+        </QueryBuilder.Group>
+    );
+}
+```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder, useGroup } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+import EmptyState from "./empty-state.vue";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string }>();
+const { state } = useGroup(() => props.nodeId);
+const root = computed(() => state.value.level === 1);
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="nodeId" :aria-label="root ? 'Query' : `Group at level ${state.level}`">
+        <!-- … the header: combinator, add and remove buttons -->
+        <QueryBuilder.Rules v-slot="{ child }">
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+            <RuleRow v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+        <QueryBuilder.Empty :class="root ? 'empty' : 'empty nested'">
+            <EmptyState :group-id="state.nodeId" :root="root" />
+        </QueryBuilder.Empty>
+    </QueryBuilder.Group>
+</template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```html title="group block (a template's part)"
+<div [queryBuilderGroup]="nodeId()" #group="queryBuilderGroup"
+    [attr.aria-label]="group.state().level === 1 ? 'Query' : 'Group at level ' + group.state().level">
+    <!-- … the header: combinator, add and remove buttons -->
+    <div queryBuilderRules>
+        <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+            @if (child.type === "group") { <app-group [nodeId]="child.id" /> }
+            @else { <app-rule [nodeId]="child.id" /> }
+        </div>
+    </div>
+    <div *queryBuilderEmpty [class]="group.state().level === 1 ? 'empty' : 'empty nested'">
+        <empty-state />
+    </div>
+</div>
+```
+
+</Framework>
+
+## The focus after an add
+
+The empty state's buttons go away with it as soon as the add commits. The engine moves the focus to
+the new node's handle (the after-add rule of [keyboard and
+accessibility](/docs/concepts/keyboard-and-accessibility)), so a builder with handles needs nothing
+more. A builder without handles moves the focus into the new rule itself, once it rendered: the
+examples' `focusAdded` (in their `_kit/focus.ts`) focuses the new node's handle, else its first
+control.
+
+```ts title="empty-state actions"
+const add = (command: "rule.add" | "group.add", from: HTMLElement) => {
+    const result = model.run(command, { groupId });
+    if (result.ok) focusAdded(from, result.value.id);
+};
+```
+
+## It renders only when it changes
+
+`QueryBuilder.Empty` reads only whether its group is empty. Adding a second rule, removing one of
+two, or typing in a value renders it no more; the empty to non-empty change renders it once.
+
+## What an empty query writes
+
+An empty group is **no condition**: every formatter leaves it out of its parent, whatever its
+combinator, and an empty query writes the format's match-all. So a builder switched to `or` before
+its first rule, or an `or` group added inside an `and` and not filled yet, never empties the
+result ([formatting and parsing](/docs/guides/formatting-and-parsing#empty-groups-are-no-condition)):
+
+| format | an empty query |
+| --- | --- |
+| `formatSql` | `1 = 1` |
+| `formatMongoDb` | `{}` |
+| `formatJsonLogic` | `true` |
+| `formatCel` | `true` |
+
+Each parser reads its match-all back as the empty query.

@@ -113,7 +113,7 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   parent; after `rule.add`/`group.add` to the new node's handle. The engine emits announcements as
   data (`{ kind, nodeId, ... }`) for the app's live region; no text in the package.
 - **D9 Part attributes.** `data-query-builder-part` on every element (`root`, `group`, `rule`,
-  `rules`, `handle`, `combinator`, `field`, `operator`, `value`, `drop-indicator`, ...) and
+  `rules`, `empty`, `handle`, `combinator`, `field`, `operator`, `value`, `drop-indicator`, ...) and
   `data-query-builder-path` (`/0/2`) on nodes; boolean state present or absent (`data-disabled`,
   `data-muted`, `data-invalid`, `data-dragging`, `data-not`). They come from core helpers
   (`get("…-attributes-by")`, a record from the model), so every adapter is identical.
@@ -178,10 +178,11 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   found by `data-node-id`, timers and frames through its `defaultView`).
 - **Parts and roles** (Issue #3, D8, D9): `root`, `group` (`role="group"`), `rules` (`role="list"`),
   `item` (`role="listitem"`, wrapping each child, rule or group), `rule`, `handle`, the controls
-  `combinator`, `not`, `field`, `operator`, `value-source`, `value`, and `drop-indicator`. Every
-  part of a node carries `data-node-id`; `group` and `rule` carry `data-query-builder-path` (`/` for
-  the root, `/0/2`), `data-muted`, `data-invalid`, `data-not`; every part but `rules` and `item`
-  carries `data-disabled`. With `dragAndDrop()`: `data-dragging` on the dragged node's parts and
+  `combinator`, `not`, `field`, `operator`, `value-source`, `value`, `drop-indicator`, and `empty`
+  (Epic #26: a group's empty state, no role, beside `rules`). Every part of a node carries
+  `data-node-id`; `group`, `rule` and `empty` carry `data-query-builder-path` (`/` for the root,
+  `/0/2`; `empty` its group's), `group` and `rule` `data-muted`, `data-invalid`, `data-not`; every
+  part but `rules` and `item` carries `data-disabled`. With `dragAndDrop()`: `data-dragging` on the dragged node's parts and
   `data-drop-target` on the `rules` of the group a drop would land in.
 - **Keyboard move is drag and drop's** (Issue #3; Tree's `keyboard-drag` precedent): Space, the
   arrows, Enter and Escape on a handle move a node only with `dragAndDrop()` installed, so the root
@@ -281,8 +282,9 @@ that shadows a core one), with the core's subpaths mirrored (`/drag-and-drop` ad
 - **Primitives** (`src/components/`): `Root` (owns the engine of its `model`, attaches it to its
   element, `features`, `onAnnounce`), `Group` (`role="group"`, default the root group), `Rules`
   (`role="list"`, a children function per child, each child in an item element, `role="listitem"`),
-  `Rule`, `Handle` (a `button`: the roving focus and the drag handle), `Combinator` (a `button`
-  that switches to the next combinator), `Not` (a toggle `button`, `aria-pressed`) and, on
+  `Empty` (Epic #26: its children only while its group has no children, beside `Rules`), `Rule`,
+  `Handle` (a `button`: the roving focus and the drag handle), `Combinator` (a `button` that
+  switches to the next combinator), `Not` (a toggle `button`, `aria-pressed`) and, on
   `/drag-and-drop`, `DropIndicator` (rendered only while a drag targets its node, `data-position`).
   Every primitive keeps the contract: `render` (element or function), forwarded props, handlers
   composed internal first, `className`/`style` functions of the state, `ref` as a prop, boolean
@@ -336,8 +338,9 @@ idioms (`../guidelines/components/primitives.md#in-vue-and-angular`), the core r
 (`tests/index.test.ts`) and its subpaths mirrored (`/drag-and-drop` adds `DropIndicator`).
 
 - **Primitives** (`src/components/`, `.ts` render functions, `definePrimitive` from Calendar):
-  `Root` (`model`, `features`, `@announce`), `Group`, `Rules`, `Rule`, `Handle`, `Combinator`,
-  `Not` and, on `/drag-and-drop`, `DropIndicator`, the same parts, roles and attributes as React's.
+  `Root` (`model`, `features`, `@announce`), `Group`, `Rules`, `Empty`, `Rule`, `Handle`,
+  `Combinator`, `Not` and, on `/drag-and-drop`, `DropIndicator`, the same parts, roles and
+  attributes as React's.
   The contract in Vue's terms (`tests/contract.test.ts`): `as` (a tag or a component) and the
   `#render="{ props, state, children }"` scoped slot replace `render`; plain `class`/`style` merged
   as Vue merges them (no function form: state looks go through `data-*` or the slot's `state`);
@@ -413,7 +416,8 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
   `[queryBuilderOperator]`, `[queryBuilderValue]`, `[queryBuilderValueSource]` (D10: the part's
   attributes and `disabled` on the app's element, `state()` and `set(value)` through `exportAs`).
   `*queryBuilderDropIndicator="let drop"` on `/drag-and-drop` is structural (its element exists only
-  while a drag targets its node). The contract in Angular's terms (`tests/contract.test.ts`): the
+  while a drag targets its node), and so is the empty state `*queryBuilderEmpty="let empty"` (Epic
+  #26: its element exists only while its group has no children, beside `[queryBuilderRules]`). The contract in Angular's terms (`tests/contract.test.ts`): the
   directive sits on the consumer's element (Angular's `render`), its classes and attributes kept,
   state through `exportAs` signals and `data-*`, a template reference the host element.
 - **Injection functions** (`src/lib/inject/`): `injectRuleField`, `injectRuleOperator`,
@@ -462,6 +466,29 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
 - **No absent attribute** (Vue's decision): the control `props` drop `undefined` entries; `disabled`
   is present or absent, `aria-invalid` `"true"`/`"false"`.
 
+### Decisions taken in Epic #26
+
+- **The empty state is a primitive with no text** (Issue #25; data-grid's `Empty` precedent,
+  `../guidelines/components/primitives.md#empty-states`): `QueryBuilder.Empty` (React, Vue),
+  `*queryBuilderEmpty` (Angular) render the app's content only while their group has no children.
+  Its node is the enclosing group, else the root, or `nodeId`; a rule's id shows nothing. It sits
+  beside `Rules`, never in its `role="list"`.
+- **Its attributes are a part of `part-attributes-by`**, `get("part-attributes-by", { part:
+  "empty", nodeId })`, not a new `empty-attributes-by` key: every other part reads its record the
+  same way, and the engine adds the features' state there. No `is("group-empty")` key: the part
+  reads `group-children-ids-by` (one subscription per group, the same as `Rules`), and keeps its
+  snapshot while the emptiness is the same, so a second child, a removal of one of two or an edit
+  renders it 0 times (`tests/empty.test.*` in each adapter).
+- **Angular's `*queryBuilderEmpty` is structural**, as `*queryBuilderDropIndicator`: the view
+  lives while the group stays empty (an attribute change, a lock, updates its element in place).
+- **The examples' empty state** (every example, the playground, and the sixteenth example
+  `empty-query`, which starts empty and shows each format's match-all): a message and "Add rule",
+  plus "Add group" at the root of the examples that render groups (the five root-only examples
+  offer what their header offers: a group they cannot render would be a broken row); a nested group
+  shows a compact line. Its buttons go away with it, so `_kit/focus.ts`'s `focusAdded` moves the
+  focus into the new node once it rendered: its handle (the engine already focused it, D8), else
+  its first control (most examples render no handles).
+
 ## Examples and the playground
 
 Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):
@@ -471,11 +498,13 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
   the query builder's shape tokens `--qb-*`: gap, indent, group padding, branch lines' width, style
   and elbow radius, handle size, drop indicator, combinator case), the embed protocol, the manifest
   and loader generator, and every Playwright spec (smoke in every theme with axe, themes on computed
-  styles, iframe and messages, `examples/<slug>.spec.ts`), run against each framework's embed.
+  styles, iframe and messages, the empty state of every example, `examples/<slug>.spec.ts`), run
+  against each framework's embed.
   `COMPLETE_FRAMEWORKS` is React, Vue and Angular.
-- `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the fifteen examples
+- `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the sixteen examples
   (`src/examples/<slug>/`, README), `_kit/` (the demo's fields and labels, its queries, the
-  announcements in words, the undo history, persistence: app policy as copyable code), Fragiola UI
+  announcements in words, the undo history, persistence, the focus after an add from an empty
+  state: app policy as copyable code), Fragiola UI
   vendored from the registry's default base (`scripts/vendor-fragiola.ts`, committed copies), and
   the contract tests (`tests/examples.test.ts`: copyable imports, the code panel's files, the kit;
   `tests/themes.test.ts`: tokens and no fixed colour). Dev port 5198.
@@ -532,7 +561,8 @@ behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<fra
 
 The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
 datatypes, validation, controls, composition, the primitive contract, keyboard and accessibility,
-performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo), the
+performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo, the
+empty state), the
 React primitives and hooks, the Vue primitives and composables (`api/vue.mdx`), the Angular
 directives and injection functions (`api/angular.mdx`; every page with framework code has a
 `<Framework name="react">`, a `<Framework name="vue">` and a `<Framework name="angular">` variant),

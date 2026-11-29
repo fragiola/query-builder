@@ -77,15 +77,13 @@
         {
             "name": "angular root",
             "entry": "packages/angular/dist/fesm2022/fragiola-query-builder-angular.mjs",
-            "maxBytes": 7168,
-            "pending": "the Angular Epic (#15)"
+            "maxBytes": 7168
         },
         {
             "name": "angular /drag-and-drop",
             "entry": "packages/angular/dist/fesm2022/fragiola-query-builder-angular-drag-and-drop.mjs",
             "over": "packages/angular/dist/fesm2022/fragiola-query-builder-angular.mjs",
-            "maxBytes": 1024,
-            "pending": "the Angular Epic (#15)"
+            "maxBytes": 1024
         }
     ]
 }

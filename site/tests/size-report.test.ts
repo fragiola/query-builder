@@ -125,6 +125,29 @@ describe("the size budgets", () => {
         expect(over.bytes).toBeLessThan((alone.bytes ?? 0) / 3);
     });
 
+    it("counts the sibling entries an ng-packagr bundle imports by the package's name, not the core", () => {
+        const fesm = join(dir, "packages/angular/dist/fesm2022");
+        mkdirSync(fesm, { recursive: true });
+        writeFileSync(
+            join(fesm, "fragiola-x-angular.mjs"),
+            `import { a } from "@fragiola/x-angular/internal";\nimport { b } from "@fragiola/x";\nimport "./chunk.mjs";\n${code("root", 5)}`,
+        );
+        writeFileSync(
+            join(fesm, "fragiola-x-angular-internal.mjs"),
+            code("internal", 5),
+        );
+        writeFileSync(join(fesm, "chunk.mjs"), code("chunk", 5));
+        expect(
+            closureOf(join(fesm, "fragiola-x-angular.mjs")).map((file) =>
+                file.slice(fesm.length + 1),
+            ),
+        ).toEqual([
+            "fragiola-x-angular.mjs",
+            "chunk.mjs",
+            "fragiola-x-angular-internal.mjs",
+        ]);
+    });
+
     it("reports an entry not built as pending only when it names what builds it", async () => {
         const minify = await loadMinify();
         const pending: Budget = {

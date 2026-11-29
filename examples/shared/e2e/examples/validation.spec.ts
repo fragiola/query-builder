@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openExample, rule, rules } from "../helpers";
+import { openExample, part, rule, rules } from "../helpers";
 
 // validation: field validators and a query validator return reasons as data; an invalid rule is
 // marked data-invalid and shows them, and the query's status follows every commit.
@@ -69,6 +69,9 @@ test("the query validator reports an empty group", async ({ page }) => {
     await expect(stage.getByTestId("status")).toHaveText(
         "Invalid query: 1 problem",
     );
-    await stage.getByRole("button", { name: "Add rule" }).click();
+    // the empty state's own "Add rule" (beside the header's, while the root is empty)
+    await part(stage, "empty")
+        .getByRole("button", { name: "Add rule" })
+        .click();
     await expect(stage.getByTestId("group-reasons")).toHaveText("");
 });

@@ -1,7 +1,9 @@
 // SQL (D6, D7): a WHERE clause from the document, parameterized by default (a placeholder per value,
 // in the dialect's style), its identifiers quoted per dialect, only the configured fields written.
-// `inline: true` writes the values as escaped literals instead. `LIKE` patterns escape their
-// wildcards with `!` (`ESCAPE '!'`), the same in every dialect.
+// `inline: true` writes the values as escaped literals instead (a quote doubled; a backslash doubled
+// in MySQL, which reads it as an escape; PostgreSQL is assumed on `standard_conforming_strings`,
+// its default). `LIKE` patterns escape their wildcards with `!` (`ESCAPE '!'`), the same in every
+// dialect.
 import type { FieldConfig } from "../../config/config-types";
 import type { Group, QueryDocument } from "../../document/query-types";
 import type { JsonValue } from "../../schema/json-schema";
@@ -40,24 +42,30 @@ export interface FormatSqlResult {
     readonly skipped: Skipped[];
 }
 
-const COMPARISONS: Readonly<Record<string, string>> = {
-    "=": "=",
-    "!=": "<>",
-    "<": "<",
-    "<=": "<=",
-    ">": ">",
-    ">=": ">=",
-};
+const COMPARISONS: Readonly<Record<string, string>> = Object.assign(
+    Object.create(null),
+    {
+        "=": "=",
+        "!=": "<>",
+        "<": "<",
+        "<=": "<=",
+        ">": ">",
+        ">=": ">=",
+    },
+);
+
+// lookups by an operator name are null-prototype tables: `toString` is no operator
 
 /** The `LIKE` operators: the pattern's wildcards before and after the value, and whether negated. */
-const LIKES: Readonly<Record<string, readonly [string, string, boolean]>> = {
-    contains: ["%", "%", false],
-    notContains: ["%", "%", true],
-    startsWith: ["", "%", false],
-    notStartsWith: ["", "%", true],
-    endsWith: ["%", "", false],
-    notEndsWith: ["%", "", true],
-};
+const LIKES: Readonly<Record<string, readonly [string, string, boolean]>> =
+    Object.assign(Object.create(null), {
+        contains: ["%", "%", false],
+        notContains: ["%", "%", true],
+        startsWith: ["", "%", false],
+        notStartsWith: ["", "%", true],
+        endsWith: ["%", "", false],
+        notEndsWith: ["%", "", true],
+    });
 
 /** Writes a query as a SQL WHERE clause. */
 export function formatSql(
@@ -95,7 +103,13 @@ export function formatSql(
         }
         if (typeof value === "number")
             return Number.isFinite(value) ? String(value) : undefined;
-        if (typeof value !== "string") return undefined;
+        // a NUL is where a parameter goes: no inline literal may hold one
+        if (
+            typeof value !== "string" ||
+            (options.inline && value.includes("\0"))
+        ) {
+            return undefined;
+        }
         // MySQL reads a backslash in a string as an escape: it is doubled there
         const text =
             dialect === "mysql" ? value.replaceAll("\\", "\\\\") : value;

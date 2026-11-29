@@ -63,6 +63,8 @@ interface Rect {
     readonly group: boolean;
     /** a group's head ends where its first child starts */
     head?: number;
+    /** below its last child: after the group (a gap between children is inside it) */
+    tail?: number;
     readonly top: number;
     readonly bottom: number;
     readonly left: number;
@@ -171,7 +173,7 @@ export function dragAndDrop(
                         : "after"
                     : root
                       ? "inside"
-                      : y >= head
+                      : y >= (best.tail ?? head)
                         ? "after"
                         : y < best.top + (head - best.top) / 4
                           ? "before"
@@ -290,6 +292,9 @@ export function dragAndDrop(
                       : end(commit);
             const press = (event: PointerEvent, nodeId: string) => {
                 if (drag || event.button !== 0 || !event.isPrimary) return;
+                // a press that never ended (released outside the root) ends now
+                stop?.();
+                stop = undefined;
                 const root = kit.root();
                 const host = view();
                 if (
@@ -344,11 +349,16 @@ export function dragAndDrop(
                             const parent = byId.get(
                                 parentOf(rect.id)?.id ?? "",
                             );
-                            if (parent)
+                            if (parent) {
                                 parent.head = Math.min(
                                     parent.head ?? rect.top,
                                     rect.top,
                                 );
+                                parent.tail = Math.max(
+                                    parent.tail ?? rect.bottom,
+                                    rect.bottom,
+                                );
+                            }
                         }
                         root.setPointerCapture?.(pointerId);
                         start(nodeId, false, point.copy);
@@ -426,8 +436,13 @@ export function dragAndDrop(
                         if (nodeId) press(event, nodeId);
                     };
                     element.addEventListener("pointerdown", onPress);
-                    return () =>
+                    return () => {
                         element.removeEventListener("pointerdown", onPress);
+                        // detached mid-drag: cancelled, nothing committed
+                        if (drag) end(false);
+                        stop?.();
+                        stop = undefined;
+                    };
                 },
                 attributes(part, nodeId, attributes) {
                     if (!drag || nodeId === undefined) return;

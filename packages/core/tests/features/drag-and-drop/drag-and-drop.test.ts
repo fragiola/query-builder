@@ -258,6 +258,31 @@ describe("pointer drag and drop", () => {
     });
 });
 
+describe("presses and drags that do not end on the root", () => {
+    it("ends a press released outside the root at the next press: the next drag is its own", () => {
+        const m = setup();
+        pointer("pointerdown", m.part("handle", "r1"), 1.5);
+        pointer("pointerdown", m.part("handle", "r2"), 2.5);
+        pointer("pointermove", m.root, 4.2);
+        frames();
+        expect(m.engine.get("drag")?.nodeId).toBe("r2");
+        pointer("pointerup", m.root, 4.2);
+    });
+
+    it("cancels a drag when the root detaches, and drags again once attached", () => {
+        const m = setup();
+        dragTo(m, "r1", [m.row("r3") + 0.2]);
+        expect(m.engine.get("drag")).not.toBeNull();
+        m.unmount();
+        expect(m.engine.get("drag")).toBeNull();
+        expect(m.heard.at(-1)).toMatchObject({ kind: "cancel", nodeId: "r1" });
+        mounted = undefined;
+        const again = setup(m.model);
+        expect(again.engine.get("drag")).toBeNull();
+        expect(again.engine.run("grab", { nodeId: "r2" }).ok).toBe(true);
+    });
+});
+
 describe("H6: a drag frame on a 500-rule query", () => {
     it("reads no layout after the start, and works out the target once a frame", async () => {
         const { bigQuery } = await import("../../fixture");

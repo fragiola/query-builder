@@ -110,8 +110,8 @@ describe("structure navigation (D8): a roving focus over the handles", () => {
         expect(focused()).toBeNull();
     });
 
-    it("focuses a node on demand, and refuses a missing one", () => {
-        const { engine, focused } = use();
+    it("focuses a node on demand; a missing one leaves the tab stop where it was", () => {
+        const { engine, focused, part } = use();
         expect(engine.can("focus", { nodeId: "r3" })).toBe(true);
         expect(focused()).toBeNull();
         expect(engine.run("focus", { nodeId: "r3" })).toEqual({
@@ -119,10 +119,24 @@ describe("structure navigation (D8): a roving focus over the handles", () => {
             value: { id: "r3" },
         });
         expect(focused()).toBe("r3");
-        expect(engine.check("focus", { nodeId: "x" })).toEqual({
-            ok: false,
-            error: { code: "not_found", message: 'no node "x"' },
+        engine.run("focus", { nodeId: "x" });
+        expect(focused()).toBe("r3");
+        expect(part("handle", "r3").getAttribute("tabindex")).toBe("0");
+    });
+
+    it("gives the tab stop back to the root when its node goes away out of view", () => {
+        const { model, part, engine } = use();
+        part("handle", "r3").focus();
+        const outside = document.createElement("button");
+        document.body.append(outside);
+        outside.focus();
+        model.run("batch", {
+            commands: [{ command: "node.remove", payload: { nodeId: "r3" } }],
         });
+        expect(engine.get("active-node-id")).toBe("root");
+        expect(part("handle", "root").getAttribute("tabindex")).toBe("0");
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
     });
 });
 
@@ -144,6 +158,23 @@ describe("focus after edits (D8)", () => {
         model.run("rule.add", { groupId: "root", id: "new" });
         expect(document.activeElement).toBe(outside);
         expect(focused()).toBeNull();
+        outside.remove();
+    });
+
+    it("moves the focus out of a removed rule whose own control held it, never from outside", () => {
+        const { model, part, focused } = use();
+        part("handle", "r1").focus();
+        const button = document.createElement("button");
+        part("rule", "r2").append(button);
+        button.focus();
+        model.run("node.remove", { nodeId: "r2" });
+        expect(focused()).toBe("g1");
+        const outside = document.createElement("input");
+        document.body.append(outside);
+        part("handle", "g1").focus();
+        outside.focus();
+        model.run("node.remove", { nodeId: "g1" });
+        expect(document.activeElement).toBe(outside);
         outside.remove();
     });
 
@@ -192,6 +223,19 @@ describe("announcements as data (D8)", () => {
 });
 
 describe("attach and detach", () => {
+    it("hears the model only while attached", () => {
+        const model = modelOf();
+        const engine = createQueryBuilderEngine(model);
+        const heard: Announcement[] = [];
+        engine.subscribe((announcement) => heard.push(announcement));
+        const root = document.createElement("div");
+        const detach = engine.adapter.attach(root);
+        model.run("rule.add", { groupId: "root", id: "a" });
+        detach();
+        model.run("rule.add", { groupId: "root", id: "b" });
+        expect(heard).toEqual([{ kind: "rule.add", nodeId: "a" }]);
+    });
+
     it("listens only while attached", () => {
         const model = modelOf();
         const engine = createQueryBuilderEngine(model);

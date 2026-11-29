@@ -77,6 +77,9 @@ export const groupUngroup = defineCommand({
         if (isFailure(group)) return group;
         const parent = parentOf(core, groupId);
         if (!parent) return refuse("the root group stays");
+        // its children in its place would change what the query means
+        if (group.not || group.muted)
+            return refuse(`"${groupId}" is negated or muted`);
         const at = parent.rules.indexOf(group);
         detach(core.store, groupId);
         group.rules.forEach((child, i) => {

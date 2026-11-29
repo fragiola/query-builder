@@ -47,7 +47,7 @@ function moveTo(
     const refused =
         groupId === node.id ||
         ancestorIds(core.store, groupId).includes(node.id)
-            ? refuse("a node cannot move into itself", "/to")
+            ? refuse("cannot move into itself", "/to")
             : unplaceable(core, node, groupId);
     if (refused) return refused;
     detach(core.store, node.id, true);

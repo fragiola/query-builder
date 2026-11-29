@@ -4,18 +4,18 @@
 // only through the attached root element; it changes the model only by running commands.
 import type { CommandResult } from "../commands/command-types";
 import { fail, ok } from "../commands/define";
-import type {
-    Group,
-    QueryBuilderTypes,
-    QueryNode,
-} from "../document/query-types";
+import type { QueryBuilderTypes, QueryNode } from "../document/query-types";
 import type {
     AnyFeature,
     EngineKit,
     FeatureParts,
 } from "../features/feature-types";
 import { FEATURE_KEYS } from "../features/keys";
-import type { QueryBuilderModel } from "../model/query-builder-model";
+import type {
+    CommandEvent,
+    Middleware,
+    QueryBuilderModel,
+} from "../model/query-builder-model";
 import type { PartName } from "../parts/part-attributes";
 import type {
     Announcement,
@@ -97,20 +97,6 @@ export interface QueryBuilderEngineOptions<F extends readonly AnyFeature[]> {
 
 const HANDLE = '[data-query-builder-part="handle"]';
 
-/** The parent group of a node in a query (one that is no longer the model's, after a removal). */
-function parentIn(group: Group, nodeId: string): Group | undefined {
-    for (const child of group.rules) {
-        const found =
-            child.id === nodeId
-                ? group
-                : child.type === "group"
-                  ? parentIn(child, nodeId)
-                  : undefined;
-        if (found) return found;
-    }
-    return undefined;
-}
-
 /** A set of listeners: `add` returns the removal, `emit` calls each. */
 function listenersOf<A extends unknown[]>() {
     const set = new Set<(...args: A) => void>();
@@ -167,7 +153,6 @@ export function createQueryBuilderEngine<
     const kit: EngineKit = {
         model: base,
         root: () => root,
-        order,
         focus,
         changed: views.emit,
         announce: announcements.emit,
@@ -177,32 +162,56 @@ export function createQueryBuilderEngine<
     );
     const featureRun = Object.assign({}, ...parts.map((part) => part.run));
     const featureGet = Object.assign({}, ...parts.map((part) => part.get));
-    const activeId = () => active ?? base.get("query").id;
+    // the tab stop: the node last focused, while it exists, else the root
+    const activeId = () =>
+        active && base.get("node-by", { id: active })
+            ? active
+            : base.get("query").id;
 
-    base.subscribe(({ command, payload, result, before }) => {
+    /**
+     * Where the focus was when the command started (an adapter may render before the commit is
+     * heard): the id of the node holding it, `true` inside the builder but in no node, or false.
+     */
+    let focusBefore: string | boolean = false;
+    /** Where the focus goes after a removal: the next sibling, else the previous, else the parent. */
+    let afterRemoval: string | undefined;
+    const noteFocus: Middleware = (context, next) => {
+        const focused = root?.ownerDocument.activeElement;
+        if (!context.dryRun) {
+            focusBefore =
+                !!root?.contains(focused ?? null) &&
+                (focused
+                    ?.closest("[data-node-id]")
+                    ?.getAttribute("data-node-id") ||
+                    true);
+            if (context.command === "node.remove") {
+                const { nodeId } = context.payload;
+                const parent = base.get("node-parent-by", { nodeId });
+                const rules = parent?.rules ?? [];
+                const at = rules.findIndex((child) => child.id === nodeId);
+                afterRemoval = (rules[at + 1] ?? rules[at - 1] ?? parent)?.id;
+            }
+        }
+        return next();
+    };
+
+    /** A commit, while attached: its announcement, and where the focus goes (D8). */
+    const onCommit = ({ command, result }: CommandEvent) => {
         const nodeId = (result as { id?: string }).id;
         if (!nodeId || /set-|batch/.test(command)) return;
         kit.announce({ kind: command, nodeId });
-        if (command === "node.remove") {
-            // the focus was in what went away: the next sibling, else the previous, else the parent
-            if (active === undefined || base.get("node-by", { id: active }))
-                return;
-            const parent = parentIn(
-                before,
-                (payload as { nodeId: string }).nodeId,
-            );
-            const at =
-                parent?.rules.findIndex((child) => child.id === nodeId) ?? 0;
-            const next =
-                parent?.rules[at + 1] ?? parent?.rules[at - 1] ?? parent;
-            if (next) focus(next.id);
-        } else if (
-            !/move|shift/.test(command) &&
-            root?.contains(root.ownerDocument.activeElement)
+        // the focus was somewhere else on the page: it stays there; or in a node still there
+        if (
+            !focusBefore ||
+            (command === "node.remove" &&
+                focusBefore !== true &&
+                base.get("node-by", { id: focusBefore }))
         ) {
-            focus(nodeId);
+            return;
         }
-    });
+        const target = command === "node.remove" ? afterRemoval : nodeId;
+        if (target && !/\.(move|shift)/.test(command)) focus(target);
+    };
 
     /** Runs (or, dry, checks) an engine action. */
     const act = (
@@ -216,7 +225,7 @@ export function createQueryBuilderEngine<
         if (action) return action(payload, dry);
         if (key !== "focus") {
             const owner = Object.keys(FEATURE_KEYS).find((name) =>
-                FEATURE_KEYS[name]?.run.includes(key),
+                FEATURE_KEYS[name]?.includes(key),
             );
             return fail(
                 "not_found",
@@ -225,12 +234,9 @@ export function createQueryBuilderEngine<
                     : `no command "${key}"`,
             );
         }
-        const nodeId =
-            (payload as { nodeId?: string } | undefined)?.nodeId ?? "";
-        if (!base.get("node-by", { id: nodeId })) {
-            return fail("not_found", `no node "${nodeId}"`);
-        }
-        if (!dry) focus(nodeId);
+        // focusing a node that is not there does nothing: the tab stop stays where it was
+        const { nodeId } = payload as { nodeId: string };
+        if (!dry && base.get("node-by", { id: nodeId })) focus(nodeId);
         return ok({ id: nodeId });
     };
 
@@ -314,7 +320,11 @@ export function createQueryBuilderEngine<
                 for (const [type, listener] of listeners) {
                     element.addEventListener(type, listener as EventListener);
                 }
-                const detachParts = parts.map((each) => each.attach?.(element));
+                const detachParts = [
+                    base.subscribe(onCommit),
+                    base.use(noteFocus),
+                    ...parts.map((each) => each.attach?.(element)),
+                ];
                 return () => {
                     for (const [type, listener] of listeners) {
                         element.removeEventListener(

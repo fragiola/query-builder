@@ -91,6 +91,13 @@ export function parsing(parse: () => ParsedNode): ParseResult {
     try {
         return { query: documentOf(parse()), issues: [] };
     } catch (error) {
+        // nesting deeper than the stack: an issue too (`at` the start), never a throw
+        if (error instanceof RangeError) {
+            return {
+                query: null,
+                issues: [{ message: "nested too deeply", at: 0 }],
+            };
+        }
         if (!(error instanceof ParseStop)) throw error;
         return {
             query: null,

@@ -14,16 +14,19 @@ import {
     ruleOf,
 } from "../shared/nodes";
 
-const OPERATORS: Readonly<Record<string, string>> = {
-    $eq: "=",
-    $ne: "!=",
-    $lt: "<",
-    $lte: "<=",
-    $gt: ">",
-    $gte: ">=",
-    $in: "in",
-    $nin: "notIn",
-};
+const OPERATORS: Readonly<Record<string, string>> = Object.assign(
+    Object.create(null),
+    {
+        $eq: "=",
+        $ne: "!=",
+        $lt: "<",
+        $lte: "<=",
+        $gt: ">",
+        $gte: ">=",
+        $in: "in",
+        $nin: "notIn",
+    },
+);
 
 type Json = { readonly [key: string]: JsonValue };
 
@@ -38,7 +41,9 @@ function regexRule(
     path: string,
 ): ParsedNode {
     const source = typeof regex === "string" ? regex : "";
-    const match = /^(\^?)((?:[^\\^$.*+?()[\]{}|/]|\\.)*)(\$?)$/.exec(source);
+    const match = /^(\^?)((?:[^\\^$.*+?()[\]{}|/]|\\[^\w\s])*)(\$?)$/.exec(
+        source,
+    );
     if (!match || (match[1] && match[3])) {
         throw new ParseStop(
             "a regex beyond a plain, starting or ending text is not supported",
@@ -80,10 +85,13 @@ export function parseMongoDb(query: unknown): ParseResult {
                     : [];
                 const operator = OPERATORS[name];
                 const [left, right] = Array.isArray(pair) ? pair : [];
+                // two field paths: `$name`
                 if (
                     !operator ||
                     typeof left !== "string" ||
-                    typeof right !== "string"
+                    typeof right !== "string" ||
+                    !/^\$[^$]/.test(left) ||
+                    !/^\$[^$]/.test(right)
                 ) {
                     throw new ParseStop(
                         "expected a comparison of two fields",

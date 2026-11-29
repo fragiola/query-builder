@@ -27,23 +27,27 @@ export interface FormatMongoDbResult {
     readonly skipped: Skipped[];
 }
 
-const OPERATORS: Readonly<Record<string, string>> = {
-    "=": "$eq",
-    "!=": "$ne",
-    "<": "$lt",
-    "<=": "$lte",
-    ">": "$gt",
-    ">=": "$gte",
-    in: "$in",
-    notIn: "$nin",
-};
+const OPERATORS: Readonly<Record<string, string>> = Object.assign(
+    Object.create(null),
+    {
+        "=": "$eq",
+        "!=": "$ne",
+        "<": "$lt",
+        "<=": "$lte",
+        ">": "$gt",
+        ">=": "$gte",
+        in: "$in",
+        notIn: "$nin",
+    },
+);
 
 /** A text operator's regex anchors: the escaped value, anchored for starts and ends. */
-const PATTERNS: Readonly<Record<string, readonly [string, string]>> = {
-    contains: ["", ""],
-    startsWith: ["^", ""],
-    endsWith: ["", "$"],
-};
+const PATTERNS: Readonly<Record<string, readonly [string, string]>> =
+    Object.assign(Object.create(null), {
+        contains: ["", ""],
+        startsWith: ["^", ""],
+        endsWith: ["", "$"],
+    });
 
 /** Every character a regex reads as syntax. */
 const REGEX_SYNTAX = /[\\^$.*+?()[\]{}|/]/g;

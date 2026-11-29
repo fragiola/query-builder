@@ -108,6 +108,17 @@ describe("group.ungroup", () => {
         expect(model.get("node-parent-by", { nodeId: "r3" })?.id).toBe("root");
     });
 
+    it("refuses a negated or muted group: its children in its place would mean something else", () => {
+        const model = modelOf();
+        model.run("group.set-not", { groupId: "g1", not: true });
+        expect(model.check("group.ungroup", { groupId: "g1" })).toMatchObject({
+            error: { code: "refused" },
+        });
+        model.run("group.set-not", { groupId: "g1", not: false });
+        model.run("node.set-muted", { nodeId: "g1", muted: true });
+        expect(model.can("group.ungroup", { groupId: "g1" })).toBe(false);
+    });
+
     it("refuses the root group", () => {
         expect(
             modelOf().check("group.ungroup", { groupId: "root" }),

@@ -12,8 +12,6 @@ export interface EngineKit {
     readonly model: QueryBuilderModel;
     /** the root element while attached */
     root(): HTMLElement | undefined;
-    /** the ids of every node, in document order */
-    order(): string[];
     /** focuses a node's handle (now, or after the adapter's next render) */
     focus(nodeId: string): void;
     /** tells the adapters the view changed (they read their parts again) */

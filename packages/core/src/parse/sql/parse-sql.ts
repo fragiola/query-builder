@@ -123,8 +123,12 @@ export function parseSql(
             switch (token.kind) {
                 case "str":
                     return { value: string(token) };
-                case "num":
-                    return { value: Number(token.text) };
+                case "num": {
+                    const number = Number(token.text);
+                    if (!Number.isFinite(number))
+                        throw new ParseStop("a number out of range", token.at);
+                    return { value: number };
+                }
                 case "id":
                     return { value: unquote(token), field: true };
                 case "param": {
@@ -249,6 +253,13 @@ export function parseSql(
                 const low = value();
                 if (!accept("AND")) stop("expected AND");
                 const high = value();
+                // two values or two fields: a mix has no form in a rule
+                if (low.field !== high.field) {
+                    throw new ParseStop(
+                        "expected two values or two fields",
+                        tokens[i - 1]?.at ?? 0,
+                    );
+                }
                 return ruleOf(
                     name,
                     not ? "notBetween" : "between",

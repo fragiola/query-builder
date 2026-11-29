@@ -212,6 +212,24 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
 - **Formats and parsers share code only among themselves** (Issue #4): `src/format/shared/walk.ts`
   and `src/parse/shared/nodes.ts` are chunks of their entries; neither imports a root module at run
   time.
+- **Focus and the tab stop** (the Epic's final review): the engine hears the model only while
+  attached (`attach` subscribes and adds a middleware that notes where the focus is when a command
+  starts, since an adapter may render before the commit is heard). After a commit it moves the focus
+  only when the focus was in the builder: to a new node after an add, a clone or a wrap; after a
+  removal, to the next sibling, else the previous, else the parent, when the focus was in what went
+  away (a handle or a control of the removed node). The tab stop is the node last focused while it
+  exists, else the root. `run("focus", { nodeId })` on a missing node does nothing.
+- **Ungrouping a negated or muted group is refused** (the Epic's final review): its children in its
+  place would change what the query means (a `not`) or start appearing in the formats (a `muted`).
+- **Inline SQL and backslashes** (Issue #4): inline mode doubles backslashes in MySQL only; for
+  PostgreSQL it assumes `standard_conforming_strings = on` (the default since 9.1), where a
+  backslash is an ordinary character. Parameterized mode, the default, is safe whatever the server
+  settings.
+- **Lookup tables of the formats and parsers are null-prototype** (the Epic's final review): an
+  operator named `toString` or `__proto__` is no operator, skipped or refused like any unknown one.
+  Parsers answer nesting deeper than the stack with an issue (`nested too deeply`).
+- **The root has no byte to spare** (Epic #5): 7,168 of 7,168 B. The next change to the root's code
+  pays for itself with a cut elsewhere, or comes with a budget decision here.
 - **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
   its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
   framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.

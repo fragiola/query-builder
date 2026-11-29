@@ -14,24 +14,30 @@ import {
     ruleOf,
 } from "../shared/nodes";
 
-const COMPARISONS: Readonly<Record<string, string>> = {
-    "==": "=",
-    "===": "=",
-    "!=": "!=",
-    "!==": "!=",
-    "<": "<",
-    "<=": "<=",
-    ">": ">",
-    ">=": ">=",
-};
+const COMPARISONS: Readonly<Record<string, string>> = Object.assign(
+    Object.create(null),
+    {
+        "==": "=",
+        "===": "=",
+        "!=": "!=",
+        "!==": "!=",
+        "<": "<",
+        "<=": "<=",
+        ">": ">",
+        ">=": ">=",
+    },
+);
 
 /** The flipped comparison, for a value on the left (`5 < x` is `x > 5`). */
-const FLIPPED: Readonly<Record<string, string>> = {
-    "<": ">",
-    "<=": ">=",
-    ">": "<",
-    ">=": "<=",
-};
+const FLIPPED: Readonly<Record<string, string>> = Object.assign(
+    Object.create(null),
+    {
+        "<": ">",
+        "<=": ">=",
+        ">": "<",
+        ">=": "<=",
+    },
+);
 
 type Json = { readonly [key: string]: JsonValue };
 
@@ -77,21 +83,17 @@ export function parseJsonLogic(logic: unknown): ParseResult {
         const [first, second, third] = args;
         const left = varOf(first);
         const right = varOf(second);
-        const comparison = COMPARISONS[operation];
-        if (
-            third !== undefined &&
-            (operation === "<=" || operation === "<") &&
-            varOf(second) !== undefined
-        ) {
-            const other = varOf(first);
-            return ruleOf(
-                varOf(second) as string,
-                "between",
-                other === undefined
-                    ? [first ?? null, third]
-                    : [other, varOf(third) ?? ""],
-                other === undefined ? undefined : "field",
-            );
+        // a comparison takes two arguments (a third is the between form, read above)
+        const comparison =
+            third === undefined ? COMPARISONS[operation] : undefined;
+        // the three-argument <= is an inclusive between: two values, or two fields
+        if (third !== undefined && operation === "<=" && right !== undefined) {
+            const low = varOf(first);
+            const high = varOf(third);
+            if ((low === undefined) !== (high === undefined)) return fail();
+            return low === undefined
+                ? ruleOf(right, "between", [first ?? null, third])
+                : ruleOf(right, "between", [low, high as string], "field");
         }
         if (comparison && left !== undefined) {
             if (

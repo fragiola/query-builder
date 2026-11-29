@@ -73,11 +73,12 @@ export class DropIndicator {
                     "data-position": drop.position,
                     ...(drop.copy && { "data-copy": "" }),
                 };
-                for (const node of view.rootNodes as Element[]) {
-                    if (node.nodeType !== 1) continue;
-                    for (const [name, value] of Object.entries(values)) {
-                        node.setAttribute(name, String(value));
-                    }
+                // its element: the template's first
+                const element = (view.rootNodes as Node[]).find(
+                    (node) => node.nodeType === 1,
+                ) as Element | undefined;
+                for (const [name, value] of Object.entries(values)) {
+                    element?.setAttribute(name, String(value));
                 }
             });
         });

@@ -85,6 +85,17 @@ describe("drag and drop", () => {
         expect(document.activeElement).toBe(part("handle", "r1"));
     });
 
+    it("keeps the focus on a handle moved up among its siblings", async () => {
+        const model = modelOf();
+        await mountApp({ model, features: FEATURES });
+        part("handle", "r2").focus();
+        await press(" ");
+        await press("ArrowUp");
+        await press("Enter");
+        expect(ids(model, "root")).toEqual(["r2", "r1", "g1"]);
+        expect(document.activeElement).toBe(part("handle", "r2"));
+    });
+
     it("cancels a keyboard move with Escape: nothing is committed", async () => {
         const model = modelOf();
         await mountApp({ model, features: FEATURES });

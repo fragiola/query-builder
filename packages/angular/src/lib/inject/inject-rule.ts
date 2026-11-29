@@ -35,6 +35,7 @@ export function bindRule(given: () => string | undefined, onHost: boolean) {
         none,
         undefined,
         onHost ? injectHost() : null,
+        onHost,
     );
     const props = computed(() => snapshot()[0]);
     const state = computed(

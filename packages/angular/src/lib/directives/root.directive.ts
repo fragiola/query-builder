@@ -129,7 +129,17 @@ export class QueryBuilderRoot<T extends QueryBuilderTypes = QueryBuilderTypes>
                         this.announce.emit(announcement),
                     ),
                 ];
-                if (browser) stops.push(engine.adapter.attach(host));
+                if (browser) {
+                    stops.push(engine.adapter.attach(host));
+                    // another model keeps the views of the nodes it shares: a handle that kept
+                    // the focus is the new engine's tab stop too
+                    const id = host.ownerDocument.activeElement
+                        ?.closest('[data-query-builder-part="handle"]')
+                        ?.getAttribute("data-node-id");
+                    if (id && host.contains(host.ownerDocument.activeElement)) {
+                        engine.run("focus", { nodeId: id });
+                    }
+                }
                 onCleanup(() => {
                     for (const stop of stops) stop();
                 });

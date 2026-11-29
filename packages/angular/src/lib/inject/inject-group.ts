@@ -48,6 +48,7 @@ export function bindGroup(given: () => string | undefined, onHost: boolean) {
         },
         undefined,
         onHost ? injectHost() : null,
+        onHost,
     );
     const state = computed((): GroupState => {
         const [attributes, node] = snapshot();

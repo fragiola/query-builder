@@ -112,9 +112,10 @@ export function bindPart<S extends object>(
     pick: (instance: QueryBuilderInstance, nodeId: string) => S,
     extra?: (snapshot: readonly [PartAttributes, S]) => Attributes,
     host: Element | null = injectHost(),
+    own: boolean | "item" = false,
 ) {
     const context = injectContext();
-    const nodeId = injectNodeId(given, context);
+    const nodeId = injectNodeId(given, context, own);
     const snapshot = nodeSnapshot(context, part, nodeId, pick);
     if (host) {
         bindAttributes(host, () =>

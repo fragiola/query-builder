@@ -28,6 +28,7 @@ export class QueryBuilderCombinator {
     /** @internal switches to the next combinator */
     protected next(): void {
         const { combinators, combinator } = this.state();
+        if (!combinators.length) return;
         this.control.set(
             combinators[
                 (combinators.indexOf(combinator) + 1) % combinators.length

@@ -35,6 +35,11 @@ export const QUERY_BUILDER_NODE = new InjectionToken<() => string>(
     "QueryBuilderNode",
 );
 
+/** the child an item element (`[queryBuilderItem]`) is for, to a node part on the same element */
+export const QUERY_BUILDER_ITEM = new InjectionToken<() => string>(
+    "QueryBuilderItem",
+);
+
 /** the enclosing root's context; throws outside one */
 export function injectContext(): QueryBuilderContext {
     const context = inject(QUERY_BUILDER_CONTEXT, { optional: true });
@@ -45,17 +50,22 @@ export function injectContext(): QueryBuilderContext {
 }
 
 /**
- * the node a part is for: the one given (an empty one is none: a bare attribute), else
- * the enclosing node's (never the part's own: a group's parts provide it), else the root group
+ * the node a part is for: the one given (an empty one is none: a bare attribute), else the
+ * enclosing node's (the element injector's, its own element's included), else the root group. A
+ * node part (`own`: a group, a rule, an item, which provide the node to the parts inside) never
+ * reads its own provider: it reads an item on its element (not an item itself: `"item"`), else
+ * the node above it.
  */
 export function injectNodeId(
     given: () => string | undefined,
     context = injectContext(),
+    own: boolean | "item" = false,
 ): () => string {
-    const enclosing = inject(QUERY_BUILDER_NODE, {
-        optional: true,
-        skipSelf: true,
-    });
+    const enclosing = own
+        ? (own === true &&
+              inject(QUERY_BUILDER_ITEM, { optional: true, self: true })) ||
+          inject(QUERY_BUILDER_NODE, { optional: true, skipSelf: true })
+        : inject(QUERY_BUILDER_NODE, { optional: true });
     return () =>
         given() || enclosing?.() || context.instance().model.get("query").id;
 }

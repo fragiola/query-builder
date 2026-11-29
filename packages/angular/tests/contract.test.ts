@@ -12,6 +12,7 @@ import {
 import { fireEvent } from "@testing-library/dom";
 import { describe, expect, it } from "vitest";
 import {
+    injectRuleValue,
     QUERY_BUILDER,
     type QueryBuilderCombinator,
     type QueryBuilderModel,
@@ -73,7 +74,45 @@ class Bare {
     readonly model = input.required<QueryBuilderModel>();
 }
 
+@Component({
+    selector: "value-of",
+    imports: [QUERY_BUILDER],
+    template: `<span>{{ value.state().value }}</span>`,
+})
+class ValueOf {
+    readonly value = injectRuleValue();
+}
+
+@Component({
+    selector: "same-element",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, ValueOf],
+    template: `<div [queryBuilderRoot]="model()">
+        <div queryBuilderGroup>
+            <div queryBuilderRules>
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child" queryBuilderRule></div>
+            </div>
+        </div>
+        <value-of [queryBuilderRule]="'r2'" />
+    </div>`,
+})
+class SameElement {
+    readonly model = input.required<QueryBuilderModel>();
+}
+
 describe("the primitive contract", () => {
+    it("reads the node of a part on its own element: a rule on its item's, a component hosting a rule", async () => {
+        await mountApp({ model: modelOf() }, SameElement);
+        const rules = document.querySelectorAll(
+            '[data-query-builder-part="rule"]',
+        );
+        // each item's element is its child's rule (g1's too, here), then the component's r2
+        expect(
+            [...rules].map((rule) => rule.getAttribute("data-node-id")),
+        ).toEqual(["r1", "r2", "g1", "r2"]);
+        expect(document.querySelector("value-of")?.textContent).toBe("30");
+    });
+
     it("sits on the consumer's elements: their tags, attributes and classes are kept", async () => {
         const fixture = await mountApp({ model: modelOf() }, OwnElements);
         expect(part("root").tagName).toBe("SECTION");
@@ -194,6 +233,17 @@ describe("the primitive contract", () => {
         second.run("rule.add", { groupId: "other" });
         await settle();
         expect(part("rule", "new1")).toBeTruthy();
+    });
+
+    it("keeps the tab stop on a focused handle when another model shares its node", async () => {
+        const fixture = await mountApp({ model: modelOf() });
+        part("handle", "r2").focus();
+        await settle();
+        fixture.componentRef.setInput("model", modelOf());
+        await settle();
+        expect(document.activeElement).toBe(part("handle", "r2"));
+        expect(part("handle", "r2").getAttribute("tabindex")).toBe("0");
+        expect(part("handle", "root").getAttribute("tabindex")).toBe("-1");
     });
 
     it("fails a part outside its root with a message", async () => {

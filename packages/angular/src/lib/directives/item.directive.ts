@@ -1,6 +1,8 @@
 import { Directive, inject, input } from "@angular/core";
 import {
     bindPart,
+    injectHost,
+    QUERY_BUILDER_ITEM,
     QUERY_BUILDER_NODE,
 } from "@fragiola/query-builder-angular/internal";
 import type { QueryBuilderChild } from "./child.directive";
@@ -19,6 +21,11 @@ const none = () => ({});
             provide: QUERY_BUILDER_NODE,
             useFactory: () => inject(QueryBuilderItem).nodeId,
         },
+        // a `[queryBuilderRule]` (or group) on the item's own element is for its child
+        {
+            provide: QUERY_BUILDER_ITEM,
+            useFactory: () => inject(QueryBuilderItem).nodeId,
+        },
     ],
 })
 export class QueryBuilderItem {
@@ -28,6 +35,13 @@ export class QueryBuilderItem {
     readonly nodeId = (): string => this.queryBuilderItem().id;
 
     constructor() {
-        bindPart("item", () => this.queryBuilderItem().id, none);
+        bindPart(
+            "item",
+            () => this.queryBuilderItem().id,
+            none,
+            undefined,
+            injectHost(),
+            "item",
+        );
     }
 }

@@ -52,6 +52,9 @@ export class QueryBuilderChildTemplate {
             const ids = rules.ids();
             untracked(() => {
                 const { model, store } = rules.context.instance();
+                const document = (container.element.nativeElement as Node)
+                    .ownerDocument;
+                const active = document?.activeElement;
                 // a child is its id and its type (another model may reuse an id for another type)
                 const keep = new Map(
                     ids.map((id) => [
@@ -63,15 +66,16 @@ export class QueryBuilderChildTemplate {
                     if (keep.get(id) === view.context.child.type) continue;
                     // a node moved with the focus in it (a keyboard drop) takes it back where
                     // it lands: its handle mounts again in this flush
-                    const active =
-                        view.rootNodes[0]?.ownerDocument?.activeElement;
+                    const handle = active?.closest(
+                        '[data-query-builder-part="handle"]',
+                    );
                     if (
-                        active &&
+                        handle &&
                         view.rootNodes.some((node: Node) =>
-                            node.contains(active),
+                            node.contains(handle),
                         )
                     ) {
-                        const lost = active.getAttribute("data-node-id") ?? "";
+                        const lost = handle.getAttribute("data-node-id") ?? "";
                         store.lost = lost;
                         queueMicrotask(() => {
                             if (store.lost === lost) store.lost = undefined;
@@ -93,10 +97,15 @@ export class QueryBuilderChildTemplate {
                             { index },
                         );
                         views.set(id, view);
-                    } else if (container.indexOf(view) !== index) {
+                    } else if (container.get(index) !== view) {
                         container.move(view, index);
                     }
                 });
+                // a view moved in its group (a node moved up among its siblings) is taken out
+                // and put back, which blurs what had the focus in it: it takes it back
+                if (active?.isConnected && document?.activeElement !== active) {
+                    (active as HTMLElement).focus({ preventScroll: true });
+                }
             });
         });
     }

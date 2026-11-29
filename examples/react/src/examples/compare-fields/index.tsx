@@ -27,6 +27,7 @@ import {
     operatorLabel,
     optionLabel,
 } from "../_kit/fields";
+import { focusAdded } from "../_kit/focus";
 import { ORDER_FIELDS, ORDER_QUERY } from "./data";
 import * as styles from "./styles";
 
@@ -56,6 +57,9 @@ export default function CompareFields() {
                 <QueryBuilder.Rules className={styles.rules}>
                     {renderChild}
                 </QueryBuilder.Rules>
+                <QueryBuilder.Empty className={styles.emptyState}>
+                    <EmptyState />
+                </QueryBuilder.Empty>
             </QueryBuilder.Group>
             <Sql model={model} />
         </QueryBuilder.Root>
@@ -279,5 +283,37 @@ function ValueEditor() {
                 </Field.Body>
             </Field.Row>
         </Field.Root>
+    );
+}
+
+/**
+ * The query's empty state, inside `QueryBuilder.Empty` (shown only while the root has no rules): a
+ * message and the add action. Its button goes away with it, so the focus moves into the new rule
+ * (`focusAdded`: its first control).
+ */
+function EmptyState() {
+    const { model } = useQueryBuilder();
+    return (
+        <>
+            <p className={styles.emptyText}>
+                No rules yet: add a rule to start the query.
+            </p>
+            <div className={styles.emptyActions}>
+                <Clickable.Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(event) => {
+                        const from = event.currentTarget;
+                        const result = model.run("rule.add", {
+                            groupId: model.get("query").id,
+                        });
+                        if (result.ok) focusAdded(from, result.value.id);
+                    }}
+                >
+                    <Plus aria-hidden />
+                    Add rule
+                </Clickable.Button>
+            </div>
+        </>
     );
 }

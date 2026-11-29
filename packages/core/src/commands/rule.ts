@@ -8,7 +8,7 @@ import { id, index, json, obj, oneOf } from "../schema/schema-builders";
 import { freeze, insert, replace, withFields } from "../state/store";
 import { defineCommand, fail, type ModelCore, ok } from "./define";
 import { editable, isFailure, newId, refuse } from "./rules";
-import { valueProblem } from "./values";
+import { normalValue, valueProblem } from "./values";
 
 /** The configured field a name gives, or its refusal. */
 const fieldOf = (core: ModelCore, name: string) =>
@@ -75,7 +75,13 @@ export const ruleAdd = defineCommand({
         if (isFailure(field)) return field;
         const operator = payload.operator ?? field.operators[0] ?? "";
         const value =
-            payload.value ?? defaultValueOf(core.config, field, operator);
+            payload.value === undefined
+                ? defaultValueOf(core.config, field, operator)
+                : normalValue(
+                      core.config,
+                      { field: field.config.name, operator },
+                      payload.value,
+                  );
         const ruleId = newId(core, payload.id);
         const refused = badOperator(core, field, operator, value);
         if (refused) return refused;
@@ -122,9 +128,15 @@ export const ruleSetOperator = defineCommand({
         if (isFailure(found)) return found;
         const { rule, field } = found;
         const { operator } = payload;
-        const value = valueProblem(core, operator, rule.value)
+        // a value the new operator reads (a joined string split) is kept, else its default
+        const kept = normalValue(
+            core.config,
+            { ...rule, operator },
+            rule.value,
+        );
+        const value = valueProblem(core, operator, kept)
             ? defaultValueOf(core.config, field, operator, rule.valueSource)
-            : rule.value;
+            : kept;
         return (
             badOperator(core, field, operator, value) ??
             edit(core, rule, { operator, value })
@@ -138,9 +150,10 @@ export const ruleSetValue = defineCommand({
     reduce(payload, core) {
         const rule = editable(core, payload.ruleId, "rule");
         if (isFailure(rule)) return rule;
+        const value = normalValue(core.config, rule, payload.value);
         return (
-            badValue(core, rule.operator, payload.value) ??
-            edit(core, rule, { value: frozen(payload.value) })
+            badValue(core, rule.operator, value) ??
+            edit(core, rule, { value: frozen(value) })
         );
     },
 });

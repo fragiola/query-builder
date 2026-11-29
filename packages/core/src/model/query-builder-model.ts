@@ -13,6 +13,7 @@ import type {
     ResultOf,
 } from "../commands/command-types";
 import { fail, type ModelCore } from "../commands/define";
+import { normalValue } from "../commands/values";
 import type { QueryBuilderOptions } from "../config/config-types";
 import { resolveConfig } from "../config/resolve-fields";
 import { loadQuery } from "../document/load-query";
@@ -164,6 +165,7 @@ export function createQueryBuilderModel<
     const { store, issues } = loadQuery(json, {
         combinators: config.combinators,
         createId,
+        ruleValue: (rule) => normalValue(config, rule, rule.value),
     });
     live = store;
     if (issues.length > 0) throw new QueryBuilderValidationError(issues);

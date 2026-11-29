@@ -1,6 +1,7 @@
 // Datatype inference (D2): what a field allows when its config leaves it out (its operators, its
 // default value, its editor, the fields it compares with), resolved once when the model is made.
 import type { ValueSource } from "../document/query-types";
+import { builtInArity } from "../document/split-values";
 import type { JsonValue } from "../schema/json-schema";
 import type {
     Arity,
@@ -10,7 +11,7 @@ import type {
     FieldOptionGroup,
     QueryBuilderOptions,
 } from "./config-types";
-import { builtInArity, DATATYPE_OPERATORS } from "./operators";
+import { DATATYPE_OPERATORS } from "./operators";
 
 /** The control an app renders for a value. */
 export type ValueEditor =

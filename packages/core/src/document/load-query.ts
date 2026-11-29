@@ -1,13 +1,18 @@
 // Loads a document in one walk (H2: each node visited once): every node checked against its own
 // shape (the document's schema, its `rules` not followed: the walk does that), its id kept or
-// made, a frozen copy built and indexed. Problems are issues with their JSON path, never a throw.
-import type { JsonSchema, ValidationIssue } from "../schema/json-schema";
+// made, a rule's value normalized (`ruleValue`: a joined multi-value string split), a frozen copy
+// built and indexed. Problems are issues with their JSON path, never a throw.
+import type {
+    JsonSchema,
+    JsonValue,
+    ValidationIssue,
+} from "../schema/json-schema";
 import { arr } from "../schema/schema-builders";
 import { validateSchema } from "../schema/validate-schema";
 import type { Store } from "../state/store";
 import { freeze } from "../state/store";
 import { groupSchema, querySchema, ruleSchema } from "./query-schema";
-import type { Group, QueryNode } from "./query-types";
+import type { Group, QueryNode, Rule } from "./query-types";
 
 /** A group's own shape: its rules an array, each checked by the walk. */
 const groupShape: JsonSchema = {
@@ -20,6 +25,8 @@ export interface LoadOptions {
     /** the combinators a group may use */
     readonly combinators: readonly string[];
     readonly createId: () => string;
+    /** a rule's value as the model keeps it (a joined multi-value string split) */
+    readonly ruleValue?: (rule: Rule) => JsonValue;
 }
 
 /** A load's result: the store (when there were no issues) and the issues. */
@@ -100,7 +107,11 @@ export function loadQuery(json: unknown, options: LoadOptions): Loaded {
             copy = freeze({
                 ...node,
                 id,
-                value: frozen(node.value),
+                value: frozen(
+                    options.ruleValue
+                        ? options.ruleValue(node as unknown as Rule)
+                        : node.value,
+                ),
             }) as unknown as QueryNode;
         }
         nodes.set(id, copy);

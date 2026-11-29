@@ -110,7 +110,7 @@ describe("rule.add", () => {
                 groupId: "root",
                 field: "age",
                 operator: "between",
-                value: "1,2",
+                value: "1 and 2",
             }),
         ).toMatchObject({
             error: {
@@ -202,7 +202,7 @@ describe("rule.set-value", () => {
     it("refuses a value that does not fit the operator", () => {
         const model = modelOf();
         expect(
-            model.check("rule.set-value", { ruleId: "r3", value: "pt,br" }),
+            model.check("rule.set-value", { ruleId: "r3", value: 5 }),
         ).toMatchObject({
             error: {
                 code: "invalid_payload",

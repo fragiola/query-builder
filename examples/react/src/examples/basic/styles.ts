@@ -17,6 +17,6 @@ export const rules = "flex flex-col gap-(--qb-gap)";
 export const rule =
     "flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) bg-(--qb-rule-bg) p-1.5 data-invalid:ring-1 data-invalid:ring-palette-ring";
 
-export const select = "min-w-36";
+export const select = "w-auto min-w-36";
 
-export const value = "min-w-40 flex-1";
+export const value = "w-auto min-w-40 flex-1";

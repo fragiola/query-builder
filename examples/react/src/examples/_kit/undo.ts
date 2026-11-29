@@ -75,6 +75,8 @@ export class UndoHistory {
     };
 
     private readonly onCommit = (event: CommandEvent) => {
+        // a step of a continuous gesture is not a step of the history
+        if (event.transient) return;
         const ruleId =
             event.command === "rule.set-value"
                 ? (event.payload as { ruleId: string }).ruleId

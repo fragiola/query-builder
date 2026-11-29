@@ -32,6 +32,6 @@ export const item = [
 export const rule =
     "palette-raised flex flex-wrap items-center gap-2 rounded-(--qb-rule-radius) bg-(--qb-rule-bg) p-1.5";
 
-export const select = "min-w-32";
+export const select = "w-auto min-w-32";
 
-export const value = "min-w-28 flex-1";
+export const value = "w-auto min-w-28 flex-1";

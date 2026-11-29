@@ -39,6 +39,17 @@ describe("part attributes (D9), from the model alone", () => {
             "data-node-id": "r3",
             "data-query-builder-path": "/2/0",
         });
+        // a group's empty state (Epic #26): its group's path, no role (beside the list)
+        expect(attributes(model, "empty", "g1")).toEqual({
+            "data-query-builder-part": "empty",
+            "data-node-id": "g1",
+            "data-query-builder-path": "/2",
+        });
+        expect(attributes(model, "empty", "root")).toEqual({
+            "data-query-builder-part": "empty",
+            "data-node-id": "root",
+            "data-query-builder-path": "/",
+        });
         expect(attributes(model, "handle", "r3")).toEqual({
             "data-query-builder-part": "handle",
             "data-node-id": "r3",
@@ -95,5 +106,8 @@ describe("part attributes (D9), from the model alone", () => {
         expect(attributes(model, "rules", "g1")).not.toHaveProperty(
             "data-disabled",
         );
+        expect(attributes(model, "empty", "g1")).toMatchObject({
+            "data-disabled": "",
+        });
     });
 });

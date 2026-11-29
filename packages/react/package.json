@@ -1,0 +1,181 @@
+{
+    "name": "@fragiola/query-builder-react",
+    "version": "0.0.0",
+    "description": "Composable, headless React primitives and part hooks for @fragiola/query-builder: an accessible query builder you assemble and style yourself.",
+    "keywords": [
+        "react",
+        "query-builder",
+        "filter",
+        "headless",
+        "accessibility",
+        "sql",
+        "mongodb",
+        "jsonlogic"
+    ],
+    "license": "MIT",
+    "type": "module",
+    "author": {
+        "name": "Mauro de Souza",
+        "email": "maurodesouza.me@gmail.com",
+        "url": "https://github.com/maurodesouza"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/fragiola/query-builder.git",
+        "directory": "packages/react"
+    },
+    "homepage": "https://fragiola.com/query-builder",
+    "bugs": {
+        "url": "https://github.com/fragiola/query-builder/issues"
+    },
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "@fragiola/source": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./command-descriptions": {
+            "@fragiola/source": "./src/command-descriptions/index.ts",
+            "types": "./dist/command-descriptions.d.ts",
+            "import": "./dist/command-descriptions.js",
+            "default": "./dist/command-descriptions.js"
+        },
+        "./drag-and-drop": {
+            "@fragiola/source": "./src/drag-and-drop/index.ts",
+            "types": "./dist/drag-and-drop.d.ts",
+            "import": "./dist/drag-and-drop.js",
+            "default": "./dist/drag-and-drop.js"
+        },
+        "./format/sql": {
+            "@fragiola/source": "./src/format/sql/index.ts",
+            "types": "./dist/format-sql.d.ts",
+            "import": "./dist/format-sql.js",
+            "default": "./dist/format-sql.js"
+        },
+        "./format/mongodb": {
+            "@fragiola/source": "./src/format/mongodb/index.ts",
+            "types": "./dist/format-mongodb.d.ts",
+            "import": "./dist/format-mongodb.js",
+            "default": "./dist/format-mongodb.js"
+        },
+        "./format/jsonlogic": {
+            "@fragiola/source": "./src/format/jsonlogic/index.ts",
+            "types": "./dist/format-jsonlogic.d.ts",
+            "import": "./dist/format-jsonlogic.js",
+            "default": "./dist/format-jsonlogic.js"
+        },
+        "./format/cel": {
+            "@fragiola/source": "./src/format/cel/index.ts",
+            "types": "./dist/format-cel.d.ts",
+            "import": "./dist/format-cel.js",
+            "default": "./dist/format-cel.js"
+        },
+        "./parse/sql": {
+            "@fragiola/source": "./src/parse/sql/index.ts",
+            "types": "./dist/parse-sql.d.ts",
+            "import": "./dist/parse-sql.js",
+            "default": "./dist/parse-sql.js"
+        },
+        "./parse/jsonlogic": {
+            "@fragiola/source": "./src/parse/jsonlogic/index.ts",
+            "types": "./dist/parse-jsonlogic.d.ts",
+            "import": "./dist/parse-jsonlogic.js",
+            "default": "./dist/parse-jsonlogic.js"
+        },
+        "./parse/mongodb": {
+            "@fragiola/source": "./src/parse/mongodb/index.ts",
+            "types": "./dist/parse-mongodb.d.ts",
+            "import": "./dist/parse-mongodb.js",
+            "default": "./dist/parse-mongodb.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE"
+    ],
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/index.d.ts",
+                "import": "./dist/index.js",
+                "default": "./dist/index.js"
+            },
+            "./command-descriptions": {
+                "types": "./dist/command-descriptions.d.ts",
+                "import": "./dist/command-descriptions.js",
+                "default": "./dist/command-descriptions.js"
+            },
+            "./drag-and-drop": {
+                "types": "./dist/drag-and-drop.d.ts",
+                "import": "./dist/drag-and-drop.js",
+                "default": "./dist/drag-and-drop.js"
+            },
+            "./format/sql": {
+                "types": "./dist/format-sql.d.ts",
+                "import": "./dist/format-sql.js",
+                "default": "./dist/format-sql.js"
+            },
+            "./format/mongodb": {
+                "types": "./dist/format-mongodb.d.ts",
+                "import": "./dist/format-mongodb.js",
+                "default": "./dist/format-mongodb.js"
+            },
+            "./format/jsonlogic": {
+                "types": "./dist/format-jsonlogic.d.ts",
+                "import": "./dist/format-jsonlogic.js",
+                "default": "./dist/format-jsonlogic.js"
+            },
+            "./format/cel": {
+                "types": "./dist/format-cel.d.ts",
+                "import": "./dist/format-cel.js",
+                "default": "./dist/format-cel.js"
+            },
+            "./parse/sql": {
+                "types": "./dist/parse-sql.d.ts",
+                "import": "./dist/parse-sql.js",
+                "default": "./dist/parse-sql.js"
+            },
+            "./parse/jsonlogic": {
+                "types": "./dist/parse-jsonlogic.d.ts",
+                "import": "./dist/parse-jsonlogic.js",
+                "default": "./dist/parse-jsonlogic.js"
+            },
+            "./parse/mongodb": {
+                "types": "./dist/parse-mongodb.d.ts",
+                "import": "./dist/parse-mongodb.js",
+                "default": "./dist/parse-mongodb.js"
+            },
+            "./package.json": "./package.json"
+        }
+    },
+    "scripts": {
+        "build": "tsdown",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@fragiola/query-builder": "workspace:*"
+    },
+    "peerDependencies": {
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0"
+    },
+    "devDependencies": {
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "jsdom": "31.0.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "tsdown": "0.23.7",
+        "typescript": "7.0.2",
+        "vite": "8.3.8",
+        "vitest": "5.1.1"
+    }
+}

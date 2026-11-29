@@ -20,7 +20,8 @@ each framework has a thin adapter.
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
 | `site` | `site`, private | the repository's script tests today; the site export (fragiola.com/query-builder, contract v1.8) and the docs from the React Epic | |
 
-Today `packages/core` and `site` (its script tests and the generated command reference) exist.
+Today `packages/core`, `packages/react` and `site` (its script tests and the generated command
+reference) exist.
 
 ## Non-negotiable rules
 
@@ -234,6 +235,64 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
   framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.
 
+## The React adapter
+
+`@fragiola/query-builder-react` (Epic #9, Issue #6): the `QueryBuilder` namespace and the part hooks
+over the core, which it re-exports whole (`export *`; `tests/index.test.ts` fails on a local name
+that shadows a core one), with the core's subpaths mirrored (`/drag-and-drop` adds
+`DropIndicator`; `/format/*`, `/parse/*`, `/command-descriptions` re-export).
+
+- **Primitives** (`src/components/`): `Root` (owns the engine of its `model`, attaches it to its
+  element, `features`, `onAnnounce`), `Group` (`role="group"`, default the root group), `Rules`
+  (`role="list"`, a children function per child, each child in an item element, `role="listitem"`),
+  `Rule`, `Handle` (a `button`: the roving focus and the drag handle), `Combinator` (a `button`
+  that switches to the next combinator), `Not` (a toggle `button`, `aria-pressed`) and, on
+  `/drag-and-drop`, `DropIndicator` (rendered only while a drag targets its node, `data-position`).
+  Every primitive keeps the contract: `render` (element or function), forwarded props, handlers
+  composed internal first, `className`/`style` functions of the state, `ref` as a prop, boolean
+  `data-*` present or absent, no text, no `aria-label` (`tests/contract.test.tsx`).
+- **Part hooks** (`src/hooks/`, D10): `useRuleField`, `useRuleOperator`, `useRuleValue`,
+  `useRuleValueSource`, `useGroupCombinator` give `{ state, props, set }`: the control's state, the
+  attributes and `disabled` (`aria-invalid` on the value) for the app's own element, and `set(value)`
+  running the control's command. `useGroup`, `useRule` give `{ state, props }`; `useQueryBuilder` the
+  model and the engine. A hook's id defaults to the enclosing node, else the root group.
+- **Per-node subscriptions** (D5, `src/utils/node-store.ts`): a commit is walked from the root only
+  where nodes changed (identity, place, an inherited lock or mute), and only those nodes' parts
+  (and the nodes taken out) are told; a view change of the engine tells the nodes it concerns (the
+  tab stop left and taken, a drag's node and targets) and the root's element. Each part reads its
+  attributes and its slice of the model again only then, and keeps its snapshot object when nothing
+  in it differs, so React skips the render. Gates: `tests/render-counts.test.tsx` (H1, H5) and
+  `tests/view-reads.test.tsx`.
+
+### Decisions taken in Epic #9
+
+- **The children function gets a child reference, not the node** (Issue #6). `Rules` calls
+  `children({ id, type })`, the same object while the child is, memoized on the function and that
+  object (Calendar's `MemoCall` contract). Giving the node itself would call the function again on
+  every edit of the child (the node is a new object), re-rendering the app's whole rule for a
+  keystroke (H1). The app's components read what they show through the part hooks.
+- **Controls are `{ state, props, set }`** (Issue #6, D10). `props` carries no `value` or
+  `onChange`: how an element holds a value (a number input, two inputs for a between, a multiselect)
+  is the app's; `set` is the command, stable per node.
+- **`Combinator` and `Not` are buttons** (Issue #6): a press cycles the combinators, or toggles the
+  negation, with the label yours. A select of combinators is `useGroupCombinator` on the app's own
+  element.
+- **The model is the app's** (Issue #6). `Root` takes a `model` (created once, `useState`): there is no
+  controlled `query` prop, since the core has no command that replaces the whole query and a new model
+  per change would remount every part. Persistence subscribes to the model (`get("query-json")`), a
+  restore creates a new model (`examples/react`'s `_kit/`).
+- **A removal re-renders the rule elements whose place changed** (Issue #6, H5). Taking out a node
+  changes the `data-query-builder-path` of the siblings after it: their `Rule` (or `Group`) element
+  renders once for the new path; their controls and the app's components do not. Adding at the end,
+  and removing the last, render no sibling at all.
+- **A handle that unmounts with the focus takes it back when it mounts again in the same commit**
+  (Issue #6): a drop moves a node to another group, which remounts its parts; the engine focused the
+  old handle. Later mounts take nothing back.
+- **The engine's `tabindex` is React's `tabIndex`** on `Handle` (the engine's record uses the DOM
+  attribute's spelling).
+- **A press inside a handle starts a drag** (Issue #6): `dragAndDrop()` finds the handle with
+  `closest`, so an icon inside it works (a fix in the core's `/drag-and-drop`, not the root).
+
 ## Budgets
 
 Min + gzip, `size-budgets.json`, the gate of `pnpm size` (an entry counts with every chunk it
@@ -281,14 +340,14 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
 | `pnpm check:fix` | Biome check with auto-fix |
 | `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included) |
-| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock) and `site` (the repository's script tests) |
+| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), and `site` (the repository's script tests) |
 | `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
 | `pnpm build` | `pnpm -r build` (tsdown), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
 | `pnpm size` | the size budgets of `size-budgets.json` (a gate) and every built file's size: after `pnpm build` |
-| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, and fails on a package neither the core nor in `ADAPTERS` (`scripts/check-package.ts`) |
+| `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (React: a scratch Vite + React app on the adapter's tarball only, typechecked, built and loaded by its dev server; `scripts/check-package.ts`) |
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
-| `pnpm e2e` | the Playwright suites of the apps and examples (none until the React Epic) |
+| `pnpm e2e` | the Playwright suites of the playground and the examples apps |
 
 ## CI
 
@@ -316,6 +375,9 @@ change under `.github/workflows/` needs a token with the `workflow` scope, or a 
 ## Repository layout
 
 ```
+packages/react/     @fragiola/query-builder-react  src/components/ (the primitives), hooks/ (the part hooks),
+                                              utils/ (the node store, use-render, merge-props), one folder per
+                                              subpath (drag-and-drop, format/<format>, parse/<format>)
 packages/core/      @fragiola/query-builder   src/<domain>/ (document, config, commands, model, state, validation,
                                               engine, parts, features) and one folder per subpath
                                               (features/drag-and-drop, format/<format>, parse/<format>);

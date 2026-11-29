@@ -66,15 +66,13 @@
         {
             "name": "vue root",
             "entry": "packages/vue/dist/index.js",
-            "maxBytes": 5120,
-            "pending": "the Vue Epic (#12)"
+            "maxBytes": 5120
         },
         {
             "name": "vue /drag-and-drop",
             "entry": "packages/vue/dist/drag-and-drop.js",
             "over": "packages/vue/dist/index.js",
-            "maxBytes": 1024,
-            "pending": "the Vue Epic (#12)"
+            "maxBytes": 1024
         },
         {
             "name": "angular root",

@@ -416,8 +416,16 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
   are read again. The same edit as a command renders `ValueInput` only. Both are gated.
 - **One flush of the engine per tick of mounts** (Vue's decision): each handle asks the store for a
   flush after its render (`afterRenderEffect`), batched in a microtask. A view of a child that goes
-  away with the focus in it hands its node to the store (`store.lost`), so the node's handle takes
-  the focus back where it lands in the same render (a keyboard drop).
+  away with the focus on its handle hands its node to the store (`store.lost`), so the node's
+  handle takes the focus back where it lands in the same render (a keyboard drop); a child moved
+  within its group keeps its view, and what had the focus in it takes it back (Angular's move
+  blurs it). Another model's engine takes the focused handle as its tab stop.
+- **A node part reads an item on its own element** (`QUERY_BUILDER_ITEM`): a
+  `[queryBuilderRule]` on the `[queryBuilderItem]` element is for its child; the other parts and
+  the injection functions read the nearest node, their own element's included (a component that
+  hosts `[queryBuilderRule]` and calls `injectRuleValue()`).
+- **`injectQueryBuilder().model()` is not read during construction**: the root's required input is
+  not set yet while its content is created (NG0950); computeds, effects and handlers read it.
 - **No absent attribute** (Vue's decision): the control `props` drop `undefined` entries; `disabled`
   is present or absent, `aria-invalid` `"true"`/`"false"`.
 

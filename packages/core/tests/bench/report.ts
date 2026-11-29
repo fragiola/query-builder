@@ -16,7 +16,7 @@ export function report(
 ): void {
     const { p50, samplesCount } = result.latency;
     const line = `| ${hotPath} | ${p50.toFixed(4)} ms | ${targetMs} ms | ${samplesCount} | ${p50 <= targetMs ? "pass" : "over"} |`;
-    console.log(line);
+    process.stdout.write(`${line}\n`);
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (summary) appendFileSync(summary, `${line}\n`);
     expect(p50, hotPath).toBeLessThanOrEqual(targetMs);

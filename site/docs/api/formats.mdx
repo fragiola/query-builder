@@ -57,7 +57,7 @@ A SQL `WHERE` clause, parameterized by default.
 
 | field | type | description |
 | --- | --- | --- |
-| `sql` | `string` | the clause, without `WHERE` (`1 = 1` when nothing is left) |
+| `sql` | `string` | the clause, without `WHERE` (the empty group's identity when nothing is left: `1 = 1` for `and`, `1 = 0` for `or`) |
 | `params` | `JsonValue[]` | the parameters in order: the first placeholder is `params[0]` (empty with `inline`) |
 | `skipped` | `Skipped[]` | the nodes left out |
 
@@ -88,7 +88,7 @@ A MongoDB query document for `find`: `$and` and `$or` groups, a negated group as
 
 | field | type | description |
 | --- | --- | --- |
-| `query` | `MongoQuery` | the filter (`{}` for an empty query): `{ readonly [key: string]: JsonValue }` |
+| `query` | `MongoQuery` | the filter (an empty group's identity: `{}` for `and`, `{ $nor: [{}] }` for `or`): `{ readonly [key: string]: JsonValue }` |
 | `skipped` | `Skipped[]` | the nodes left out |
 
 ## `formatJsonLogic`

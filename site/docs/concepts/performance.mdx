@@ -46,7 +46,10 @@ const [model] = useState(() => createQueryBuilderModel(QUERY, { fields: FIELDS }
 
 <Framework name="vue">
 
-Create the model once, in `<script setup>`:
+In Vue a new model mounts everything inside `QueryBuilder.Root` again, your own toolbars and
+status lines too (each component's `setup` ran with the old model). Give the focus back to the
+button that loaded it (`await nextTick()`, then `focus()`), and set a live region's text after the
+new one mounted. Create the model once, in `<script setup>`:
 
 ```vue
 <script setup lang="ts">
@@ -111,7 +114,8 @@ changes, and only then:
 A slot is **dynamic**, and renders every child again on each render of its component, when a
 `v-if` or a `v-for` sits on its `<template #default>`, or when a render function writes it
 (`h(QueryBuilder.Rules, null, { default: … })`, wrapped anew every time). Put the condition inside
-the slot's content, and give a render function's slots `$stable: true`.
+the slot's content, and give a render function's slots `$stable: true` when they read only their
+scope (a stable slot that closes over other values of the render keeps the first ones).
 
 </Framework>
 

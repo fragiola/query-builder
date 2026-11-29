@@ -4,7 +4,7 @@ import {
     QueryBuilder,
 } from "@fragiola/query-builder-vue";
 import { Upload } from "@lucide/vue";
-import { ref, shallowRef } from "vue";
+import { nextTick, ref, shallowRef, useTemplateRef } from "vue";
 import { Clickable } from "#/components/atoms/clickable";
 import { Textarea } from "#/components/atoms/fields";
 import { Field } from "#/components/ui/field";
@@ -22,10 +22,21 @@ const model = shallowRef(createQueryBuilderModel(SIMPLE, OPTIONS));
 const text = ref(SAMPLE);
 const outcome = shallowRef<Outcome>({ issues: [] });
 
-function load() {
+const loadButton = useTemplateRef<{ $el: HTMLElement }>("load-button");
+
+// a new model is a new query builder: Vue mounts what is inside `Root` again, the Load button and
+// the status line too, so the focus goes back to the new button and the status text is set once
+// the new line is there (a live region announces a change, not the text it arrives with)
+async function load() {
     const next = loadSql(text.value);
+    if (next.model) {
+        const focused = loadButton.value?.$el === document.activeElement;
+        outcome.value = { issues: [] };
+        model.value = next.model;
+        await nextTick();
+        if (focused) loadButton.value?.$el.focus();
+    }
     outcome.value = next;
-    if (next.model) model.value = next.model;
 }
 </script>
 
@@ -41,7 +52,7 @@ function load() {
                 </Field.Row>
             </Field.Root>
             <div :class="styles.actions">
-                <Clickable.Button type="submit" size="sm">
+                <Clickable.Button ref="load-button" type="submit" size="sm">
                     <Upload aria-hidden="true" />
                     Load
                 </Clickable.Button>

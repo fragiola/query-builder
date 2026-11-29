@@ -331,7 +331,11 @@ idioms (`../guidelines/components/primitives.md#in-vue-and-angular`), the core r
 - **No `v-model:query`** (Issue #10; the Epic's scope named it): the React adapter's decision holds
   (the model is the app's, the core has no command that replaces the whole query). A new model is a
   new query builder: `Root` remounts what is inside it on a new model or another list of features
-  (by names), so an app keeps a restored model in a `shallowRef`.
+  (by names), so an app keeps a restored model in a `shallowRef`. The app's own content inside
+  `Root` mounts again too (a component's `setup` keeps the model it ran with, so a remount is the
+  only safe swap): the examples give the focus back to the button that loaded the model
+  (undo-redo, controlled-and-persistence, import-sql) and set a live region's text after the new one
+  mounted; the docs say so (`api/root`, `concepts/performance`).
 - **A slot as React's children function** (Issue #10): `Rules` hands each item one function for its
   life when its slots are a template's stable ones (Vue's `SlotFlags.STABLE`, or `$stable` on a
   render function's), else the slot itself, so a dynamic slot renders every child again

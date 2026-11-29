@@ -5,7 +5,7 @@ import {
     type QueryDocumentJson,
 } from "@fragiola/query-builder-vue";
 import { RotateCcw } from "@lucide/vue";
-import { shallowRef, watch } from "vue";
+import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
 import { Clickable } from "#/components/atoms/clickable";
 import { FIELDS } from "../_kit/fields";
 import { forgetQuery, persistQuery, restoreQuery } from "../_kit/persist";
@@ -24,6 +24,7 @@ const STORAGE_KEY = "fragiola-query-builder:controlled-and-persistence";
 const create = (json: QueryDocumentJson) =>
     createQueryBuilderModel(json, { fields: FIELDS });
 
+const resetButton = useTemplateRef<{ $el: HTMLElement }>("reset-button");
 const model = shallowRef(create(restoreQuery(STORAGE_KEY) ?? SIMPLE));
 // every commit of this model is saved; a new model (the reset) is saved from then on
 watch(
@@ -32,9 +33,14 @@ watch(
     { immediate: true },
 );
 
-function reset() {
+// a new model is a new query builder: Vue mounts what is inside `Root` again, this button too, so
+// the focus goes back to the new one
+async function reset(event: MouseEvent) {
+    const focused = event.currentTarget === document.activeElement;
     forgetQuery(STORAGE_KEY);
     model.value = create(SIMPLE);
+    await nextTick();
+    if (focused) resetButton.value?.$el.focus();
 }
 </script>
 
@@ -42,7 +48,7 @@ function reset() {
     <QueryBuilder.Root :model="model" :class="styles.root">
         <div :class="styles.toolbar">
             <span :class="styles.hint">Saved in this browser on every change: reload the page to get it back.</span>
-            <Clickable.Button variant="outline" size="sm" @click="reset">
+            <Clickable.Button ref="reset-button" variant="outline" size="sm" @click="reset">
                 <RotateCcw aria-hidden="true" />
                 Reset
             </Clickable.Button>

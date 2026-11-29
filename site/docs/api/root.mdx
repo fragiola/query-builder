@@ -20,7 +20,10 @@ maps its props, slots and events.
   `ref()` and `reactive()`) and pass it. A new model identity is a new
   query builder: the engine is made again, every part renders again and the focus is lost. That is
   how a restore, an import or an undo loads a document
-  ([persistence and undo](/docs/guides/persistence-and-undo)).
+  ([persistence and undo](/docs/guides/persistence-and-undo)). In Vue, everything inside
+  `QueryBuilder.Root` mounts again, your own content too (a component's `setup` runs once and keeps
+  the model it was given): a button that loads a new model gets the focus back from your code, and
+  a live region announces a change only when its text is set after the new one mounted.
 - The engine listens to the keys on the handles (the roving focus over the structure, one tab
   stop), moves the focus after a command (to a new node, or to a sibling after a removal) and
   runs the `features` (`[dragAndDrop()]`). The features are read once, by name: a new list of the

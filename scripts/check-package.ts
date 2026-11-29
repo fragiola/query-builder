@@ -471,6 +471,8 @@ import AppRule from "./app-rule.vue";
 
 defineOptions({ name: "AppGroup" });
 defineProps<{ nodeId?: string }>();
+// the items' attributes: one object, so a render of the group renders no item again
+const ITEM = { class: "item" };
 </script>
 
 <template>
@@ -481,7 +483,7 @@ defineProps<{ nodeId?: string }>();
         <QueryBuilder.Handle aria-label="Move group" />
         <QueryBuilder.Combinator v-slot="{ combinator }">{{ combinator }}</QueryBuilder.Combinator>
         <QueryBuilder.Not>Not</QueryBuilder.Not>
-        <QueryBuilder.Rules v-slot="{ child }" :item="{ class: 'item' }">
+        <QueryBuilder.Rules v-slot="{ child }" :item="ITEM">
             <AppGroup v-if="child.type === 'group'" :node-id="child.id" />
             <AppRule v-else :node-id="child.id" />
         </QueryBuilder.Rules>

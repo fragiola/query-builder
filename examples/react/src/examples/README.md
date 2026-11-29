@@ -9,8 +9,9 @@ src/examples/
   <slug>/styles.ts     how it looks: one class string (or state function) per part
   <slug>/*.ts(x)       optional sibling files, shown in the code panel
   _kit/                shared demo content and app logic (the demo's fields and their labels, its
-                       queries, the announcements in words, the undo history, persistence); no
-                       query builder assembly, no styles
+                       queries, the announcements in words, the undo history, persistence, the
+                       focus after an add from an empty state); no query builder assembly, no
+                       styles
 ```
 
 What every framework's examples share, and no reader copies, lives once in `examples/shared`

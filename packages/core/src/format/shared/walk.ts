@@ -1,11 +1,12 @@
 // What every formatter shares (D6): one walk over the document, each node visited once (H3). Muted
 // nodes are left out with their subtree; a group with nothing to write (no children, or every child
 // left out) is no condition and is left out too, negated or not, whatever its combinator, so an
-// unfinished group never empties the result (an empty root is the format's match-all); with a fields config, only its fields are written (an
-// unknown field is skipped and reported); an operator the formatter has no form for, a value that
-// does not fit, a combinator it cannot write: skipped and reported, never thrown. A joined
-// multi-value string (`between` "1,5") is read as its list, as the model reads it. Imports no model
-// code from the root (only types, and the pure `split-values`): a server formats with no model.
+// unfinished group never empties the result (an empty root is the format's match-all); with a
+// fields config, only its fields are written (an unknown field is skipped and reported); an
+// operator the formatter has no form for, a value that does not fit, a combinator it cannot write:
+// skipped and reported, never thrown. A joined multi-value string (`between` "1,5") is read as its
+// list, as the model reads it. Imports no model code from the root (only types, and the pure
+// `split-values`): a server formats with no model.
 import type { FieldConfig } from "../../config/config-types";
 import type { Group, QueryDocument, Rule } from "../../document/query-types";
 import {

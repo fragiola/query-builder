@@ -11,6 +11,8 @@ import { DropIndicator } from "../src/drag-and-drop";
 import {
     QueryBuilder,
     type QueryBuilderChild,
+    useGroup,
+    useQueryBuilder,
     useRuleField,
     useRuleOperator,
     useRuleValue,
@@ -158,8 +160,28 @@ export function AppGroup(props: { nodeId?: string }) {
             <QueryBuilder.Combinator>Combinator</QueryBuilder.Combinator>
             <QueryBuilder.Not>Not</QueryBuilder.Not>
             <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>
+            <QueryBuilder.Empty>
+                <AppEmpty />
+            </QueryBuilder.Empty>
             <DropIndicator />
         </QueryBuilder.Group>
+    );
+}
+
+/** The app's empty state: a message and an action (inside `QueryBuilder.Empty`). */
+export function AppEmpty() {
+    const { model } = useQueryBuilder();
+    const { state } = useGroup();
+    return (
+        <p>
+            No rules.{" "}
+            <button
+                type="button"
+                onClick={() => model.run("rule.add", { groupId: state.nodeId })}
+            >
+                Add rule
+            </button>
+        </p>
     );
 }
 

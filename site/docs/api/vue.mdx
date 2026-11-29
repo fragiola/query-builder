@@ -1,0 +1,165 @@
+---
+title: Vue primitives
+description: The same primitives and part hooks for Vue 3.5, from @fragiola/query-builder-vue, and how each React prop maps onto Vue props, slots, events and attributes.
+---
+
+`@fragiola/query-builder-vue` has every primitive of the React package as a Vue 3.5 component,
+and every hook as a composable, over the same core (re-exported whole, so a Vue app installs and
+imports one package). The behaviour, the ARIA, the roles, the `data-*` attributes and the
+`data-query-builder-part` of every element are the same: the React pages of this reference
+describe each part, and this page says how its React API is written in Vue.
+
+```ts
+import {
+    createQueryBuilderModel,
+    QueryBuilder,
+    type QueryBuilderChild,
+    useQueryBuilder,
+    useRuleField,
+    useRuleOperator,
+    useRuleValue,
+} from "@fragiola/query-builder-vue";
+// the drag feature from its own entry, with its part
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+// the formats and parsers on the same subpaths as the core's
+import { formatSql } from "@fragiola/query-builder-vue/format/sql";
+```
+
+The query never enters Vue's reactivity. The model holds frozen data; create it once in
+`<script setup>` and never wrap it in `ref()` or `reactive()` (a model you replace, after a restore
+or an undo, goes in a `shallowRef`). Each part reads its node through a computed over that node's
+version, a shallow ref the root moves only for the nodes a commit touched: typing in a value
+re-renders that value's control only, as in React ([performance](/docs/concepts/performance)).
+
+## How React's props map
+
+| React | Vue |
+| --- | --- |
+| `render={<section />}` | `as="section"` (a tag or a component) |
+| `render={(props, state) => …}` | the `render` scoped slot, `#render="{ props, state, children }"`: bind `v-bind="props"` on your element and render `<component :is="children" />` inside it |
+| `className`, `style` | the `class` and `style` attributes, merged with the part's own |
+| `className={(state) => …}`, `style={(state) => …}` | no function form: a `data-*` selector (`[data-invalid]`, `[data-dragging]`, `[aria-pressed="true"]`), or the `render` slot's `state` |
+| `onClick`, `onKeyDown`, … | listeners (`@click`, `@keydown`), run after the part's own |
+| `ref` | a template ref on a part is its component instance; the element is its `$el` |
+| `children` of a part | its default slot; `Combinator`, `Not`, `Handle`, `Group`, `Rule` and `Root` give it their state as the slot's scope (`v-slot="{ combinator }"`) |
+| `Rules`' children function | the default scoped slot, `v-slot="{ child }"`: a `QueryBuilderChild`, `{ id, type }`, the same object while it is the same node |
+| `Rules`' `item` | `item`, an object of attributes for every item element (`{ class: "item" }`, `style`, any attribute, and `as`); no function form |
+| `onAnnounce` | the `announce` event, `@announce="(announcement) => …"` |
+| `nodeId` | `node-id` (`:node-id="child.id"`); on `Rule` it may be left out inside a `Rules` item, which gives its child's |
+| `useRuleField()` and the other hooks | the composables of the same names, called in `setup`, returning computed refs (below) |
+
+A template's slot that reads only its scope is **stable**: Vue marks it, and `QueryBuilder.Rules`
+calls it again only for a new child, the counterpart of a stable children function. A dynamic slot
+(a `v-if` or a `v-for` on its `<template #default>`) or a render function's slot is a new one on
+every render, and renders every child again; `$stable: true` on a render function's slots keeps
+them ([composition](/docs/concepts/composition#keep-the-function-stable)).
+
+## Components
+
+Every part is `QueryBuilder.<Part>`, and `DropIndicator` comes from `/drag-and-drop`. Each takes
+the props of its React page except `render`, `className`, `style`, `ref` and `children` (the table
+above), plus `as`; each part that renders an element accepts the `render` slot.
+
+| part | props | slots | events |
+| --- | --- | --- | --- |
+| `QueryBuilder.Root` | `model`, `features`, `as` | `default` (`RootState`), `render` | `announce` |
+| `QueryBuilder.Group` | `node-id`, `as` | `default` (`GroupState`), `render` | |
+| `QueryBuilder.Rules` | `node-id`, `item`, `as` | `default` (`{ child }`), `render` (`RulesState`) | |
+| `QueryBuilder.Rule` | `node-id`, `as` | `default` (`RuleState`), `render` | |
+| `QueryBuilder.Handle` | `node-id`, `as` | `default` (`HandleState`), `render` | |
+| `QueryBuilder.Combinator` | `node-id`, `as` | `default` (`GroupCombinatorState`), `render` | |
+| `QueryBuilder.Not` | `node-id`, `as` | `default` (`NotState`), `render` | |
+| `DropIndicator` | `node-id`, `as` | `render` (`DropIndicatorState`) | |
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder, useQueryBuilder } from "@fragiola/query-builder-vue";
+import { DropIndicator } from "@fragiola/query-builder-vue/drag-and-drop";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string }>();
+const { model } = useQueryBuilder();
+const ITEM = { class: "item" };
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="props.nodeId" aria-label="Group" class="group">
+        <QueryBuilder.Handle aria-label="Move group">⋮⋮</QueryBuilder.Handle>
+        <QueryBuilder.Combinator v-slot="{ combinator }">{{ combinator.toUpperCase() }}</QueryBuilder.Combinator>
+        <QueryBuilder.Not>NOT</QueryBuilder.Not>
+        <button type="button" @click="model.run('rule.add', { groupId: props.nodeId ?? model.get('query').id })">Add rule</button>
+        <QueryBuilder.Rules v-slot="{ child }" class="rules" :item="ITEM">
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+            <RuleRow v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+        <DropIndicator class="drop-indicator" />
+    </QueryBuilder.Group>
+</template>
+```
+
+## Composables
+
+Each hook of the [Hooks](/docs/api/hooks) page is a composable of the same name. Call it in
+`setup`; its id argument is a value, a ref or a getter (`useRuleValue(() => props.ruleId)`), and
+defaults to the enclosing `QueryBuilder.Group`, `QueryBuilder.Rule` or `Rules` item, else the root
+group. `state` and `props` are computed refs: a template unwraps them (`v-bind="props"`), a script
+reads `state.value`.
+
+| composable | gives |
+| --- | --- |
+| `useQueryBuilder<T, F>()` | `UseQueryBuilderResult<T, F>`: `{ model, engine }`, no reactive state |
+| `useGroup<T>(groupId?)` | `UseGroupResult<T>`: `{ state, props }`, `state` a `ComputedRef<GroupState<T>>` |
+| `useRule(ruleId?)` | `UseRuleResult`: `{ state, props }`, `state` a `ComputedRef<RuleState>` |
+| `useRuleField<T>(ruleId?)` | `ControlResult<RuleFieldState<T>, field>`: `{ state, props, set }` |
+| `useRuleOperator<T>(ruleId?)` | `ControlResult<RuleOperatorState<T>, operator>` |
+| `useRuleValue<T>(ruleId?)` | `ControlResult<RuleValueState, JsonValue>` |
+| `useRuleValueSource<T>(ruleId?)` | `ControlResult<RuleValueSourceState, ValueSource>` |
+| `useGroupCombinator<T>(groupId?)` | `ControlResult<GroupCombinatorState<T>, combinator>` |
+
+`ControlResult<S, V>` is `{ state: ComputedRef<S>, props: ComputedRef<…>, set(value: V) }`:
+`props` holds the part attributes and `disabled` (the value's adds `aria-invalid`), and no absent
+attribute, so `v-bind` never hides what your own component sets.
+
+```vue title="value-input.vue"
+<script setup lang="ts">
+import { useRuleValue } from "@fragiola/query-builder-vue";
+
+const { state, props, set } = useRuleValue();
+</script>
+
+<template>
+    <input v-if="state.editor !== 'none'" v-bind="props" aria-label="Value"
+        :value="String(state.value ?? '')" @input="set(($event.target as HTMLInputElement).value)" />
+</template>
+```
+
+Reading the query for an output (a SQL preview, a saved document) is a subscription of yours:
+`model.subscribe` into a `shallowRef` of `model.get("query")`, stopped with `onScopeDispose`
+([performance](/docs/concepts/performance#read-the-query-by-identity)).
+
+## Types
+
+Every type of the core comes with the package. Its own:
+
+| type | what it is |
+| --- | --- |
+| `RootProps`, `RootSlots`, `RootEmits`, `RootState` | `QueryBuilder.Root`'s props, slots, events and state |
+| `GroupProps`, `GroupSlots`, `GroupState` | `QueryBuilder.Group`'s |
+| `RulesProps`, `RulesSlots`, `RulesState`, `ItemState`, `QueryBuilderChild` | `QueryBuilder.Rules`', its items' state and its slot's child |
+| `RuleProps`, `RuleSlots`, `RuleState` | `QueryBuilder.Rule`'s |
+| `HandleProps`, `HandleSlots`, `HandleState` | `QueryBuilder.Handle`'s |
+| `CombinatorProps`, `CombinatorSlots`, `GroupCombinatorState` | `QueryBuilder.Combinator`'s (the state is `useGroupCombinator`'s) |
+| `NotProps`, `NotSlots`, `NotState` | `QueryBuilder.Not`'s |
+| `DropIndicatorProps`, `DropIndicatorSlots`, `DropIndicatorState` | `DropIndicator`'s, from `@fragiola/query-builder-vue/drag-and-drop` |
+| `UseQueryBuilderResult`, `UseGroupResult`, `UseRuleResult`, `ControlResult` | what the composables give |
+| `RuleFieldState`, `RuleOperatorState`, `RuleValueState`, `RuleValueSourceState` | the controls' state |
+| `PrimitiveProps` | the props every part takes: `as` |
+| `AsProp` | what `as` takes: a tag or a component |
+| `RenderSlot`, `RenderSlotProps` | the `render` slot, and its scope `{ props, state, children }` |
+| `SlotFunction` | a scoped slot's function |
+| `QueryBuilderComponent` | a part's public type: a component with its props, slots and events |
+
+The subpaths are the React package's and the core's: `/drag-and-drop` (`dragAndDrop()`,
+`DropIndicator`), `/format/sql`, `/format/mongodb`, `/format/jsonlogic`, `/format/cel`,
+`/parse/sql`, `/parse/jsonlogic`, `/parse/mongodb` and `/command-descriptions`, each re-exporting
+the core's ([Installation](/docs/getting-started/installation)).

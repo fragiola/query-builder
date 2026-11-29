@@ -8,13 +8,18 @@ item element (`role="listitem"`) with what your `children` function returns for 
 gets a child reference, `{ id, type }`, and you own the recursion: a child group renders its own
 `QueryBuilder.Group` and `QueryBuilder.Rules`.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - It re-renders only when the group's children change (an add, a removal, a move), and then calls
   `children` for the new children only. An edit inside a child re-renders none of its siblings.
 - `children` is called again only when the function or the child changes. Pass a **stable**
   function, declared outside the component or wrapped in `useCallback`, so a re-render of your
-  component calls no child again.
+  component calls no child again. In Vue, `children` is the default scoped slot
+  (`v-slot="{ child }"`): a template's slot that reads only its scope is stable
+  ([composition](/docs/concepts/composition#keep-the-function-stable)).
 - The child reference is the same object while it is the same node. It is not the node itself:
   the node is a new object on every edit, which would call your function on every keystroke. Your
   components read what they show through the part hooks (`useRule`, `useRuleValue`, …).
@@ -27,6 +32,8 @@ drop would land in this group. Each item element renders `data-query-builder-par
 `role="listitem"` and `data-node-id` (the child).
 
 ## Usage
+
+<Framework name="react">
 
 ```tsx title="group-children.tsx"
 import { QueryBuilder, type QueryBuilderChild } from "@fragiola/query-builder-react";
@@ -61,6 +68,31 @@ function RuleRow({ nodeId }: { nodeId: string }) {
     return <QueryBuilder.Rule nodeId={nodeId}>{/* the rule's controls */}</QueryBuilder.Rule>;
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-children.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import GroupBlock from "./group-block.vue";
+import RuleRow from "./rule-row.vue";
+
+// attributes of every item element: a stable object
+const ITEM = { class: "item" };
+</script>
+
+<template>
+    <!-- the slot reads only its scope: stable, it is called again only for a new child -->
+    <QueryBuilder.Rules v-slot="{ child }" :item="ITEM" class="rules">
+        <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+        <RuleRow v-else :node-id="child.id" />
+    </QueryBuilder.Rules>
+</template>
+```
+
+</Framework>
 
 `[data-empty]` is where an empty group's placeholder goes (`.rules[data-empty]::after`), with
 your words.

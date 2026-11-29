@@ -8,6 +8,9 @@ give it, usually a header (its `QueryBuilder.Combinator`, `QueryBuilder.Not`, yo
 buttons) and its `QueryBuilder.Rules`. Without `nodeId` it is the root group; a nested group is the
 same component with the `nodeId` that `QueryBuilder.Rules` gives you.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - It is `role="group"` (there is no WAI-ARIA pattern for a query builder): name it yourself, with
@@ -26,6 +29,8 @@ boolean state, present or absent: `data-not`, `data-disabled`, `data-muted` (it 
 `dragAndDrop()`, `data-dragging`.
 
 ## Usage
+
+<Framework name="react">
 
 ```tsx title="group-block.tsx"
 import {
@@ -67,6 +72,39 @@ function RuleRow({ nodeId }: { nodeId: string }) {
     return <QueryBuilder.Rule nodeId={nodeId}>{/* the rule's controls */}</QueryBuilder.Rule>;
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder, useGroup, useQueryBuilder } from "@fragiola/query-builder-vue";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string }>();
+const { model } = useQueryBuilder();
+const { state } = useGroup(() => props.nodeId);
+</script>
+
+<template>
+    <!-- the state is in data-*: `.group[data-not]` styles a negated group -->
+    <QueryBuilder.Group :node-id="props.nodeId" class="group"
+        :aria-label="state.level === 1 ? 'Query' : `Group at level ${state.level}`">
+        <div class="header">
+            <QueryBuilder.Not>NOT</QueryBuilder.Not>
+            <QueryBuilder.Combinator>{{ state.combinator.toUpperCase() }}</QueryBuilder.Combinator>
+            <button type="button" @click="model.run('rule.add', { groupId: state.nodeId })">Add rule</button>
+        </div>
+        <QueryBuilder.Rules v-slot="{ child }" class="rules">
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+            <RuleRow v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+    </QueryBuilder.Group>
+</template>
+```
+
+</Framework>
 
 [Nested groups](/examples/nested-groups) shows groups inside groups, each with its own header.
 

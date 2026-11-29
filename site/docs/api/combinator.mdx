@@ -7,6 +7,9 @@ description: A group's combinator as a button - a press switches the group to th
 `group.set-combinator` with the next configured combinator (`and` → `or` → `and`, or through your
 own `combinators`). Its label is yours: write it as the children, or from the state in `render`.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - A press cycles through `model.get("combinators")` in their order.
@@ -19,6 +22,8 @@ It renders `data-query-builder-part="combinator"`, `type="button"`, `data-node-i
 `disabled` and `data-disabled` with its group.
 
 ## Usage
+
+<Framework name="react">
 
 ```tsx title="combinator-button.tsx"
 import { QueryBuilder } from "@fragiola/query-builder-react";
@@ -34,6 +39,25 @@ export function CombinatorButton() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="combinator-button.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+
+const LABELS: Readonly<Record<string, string>> = { and: "All of", or: "Any of" };
+</script>
+
+<template>
+    <!-- its default slot receives the state: the label from the combinator -->
+    <QueryBuilder.Combinator v-slot="{ combinator }" class="combinator">{{ LABELS[combinator] }}</QueryBuilder.Combinator>
+</template>
+```
+
+</Framework>
 
 Inside a `QueryBuilder.Group` it needs no `nodeId`. Put a description of what it does in
 `aria-describedby` if your label is only the combinator's name.

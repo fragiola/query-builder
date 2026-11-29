@@ -13,10 +13,13 @@ places are allowed stay **yours**.
 
 ## Installing the feature
 
-Import `dragAndDrop` and `DropIndicator` from `@fragiola/query-builder-react/drag-and-drop`, and
-give the root the feature list in its `features` prop. Declare the list once, outside the
-component (or in a `useState`): the engine is made once with its features, and a new list of the
-same features is the same engine.
+Import `dragAndDrop` and `DropIndicator` from `@fragiola/query-builder-react/drag-and-drop` (or
+`@fragiola/query-builder-vue/drag-and-drop`), and give the root the feature list in its `features`
+prop. Declare the list once, outside the component (or in a `useState`; in Vue, in
+`<script setup>`): the engine is made once with its features, and a new list of the same features
+is the same engine.
+
+<Framework name="react">
 
 ```tsx title="query.tsx"
 import {
@@ -77,6 +80,76 @@ function RuleRow({ nodeId }: { nodeId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="query.vue"
+<script setup lang="ts">
+import { createQueryBuilderModel, type FieldConfig, QueryBuilder } from "@fragiola/query-builder-vue";
+import { dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+import GroupBlock from "./group-block.vue";
+
+const FIELDS: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+];
+
+const FEATURES = [dragAndDrop()];
+
+const model = createQueryBuilderModel(
+    { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+    { fields: FIELDS },
+);
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model" :features="FEATURES">
+        <GroupBlock />
+    </QueryBuilder.Root>
+</template>
+```
+
+```vue title="group-block.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import { DropIndicator } from "@fragiola/query-builder-vue/drag-and-drop";
+import RuleRow from "./rule-row.vue";
+
+const props = defineProps<{ nodeId?: string }>();
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="props.nodeId" aria-label="Group" class="group">
+        <QueryBuilder.Handle aria-label="Move group" class="handle">⋮⋮</QueryBuilder.Handle>
+        <QueryBuilder.Rules v-slot="{ child }" class="rules">
+            <GroupBlock v-if="child.type === 'group'" :node-id="child.id" />
+            <RuleRow v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+        <DropIndicator class="drop-indicator" />
+    </QueryBuilder.Group>
+</template>
+```
+
+```vue title="rule-row.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import { DropIndicator } from "@fragiola/query-builder-vue/drag-and-drop";
+
+const props = defineProps<{ nodeId: string }>();
+</script>
+
+<template>
+    <QueryBuilder.Rule :node-id="props.nodeId" class="rule">
+        <QueryBuilder.Handle aria-label="Move rule" class="handle">⋮⋮</QueryBuilder.Handle>
+        <!-- the field, operator and value controls -->
+        <DropIndicator class="drop-indicator" />
+    </QueryBuilder.Rule>
+</template>
+```
+
+</Framework>
 
 The handle is what the pointer drags: a press on it (or on an icon inside it) that moves more
 than `threshold` pixels starts the drag, with the pointer captured on the root. The rest of the
@@ -153,7 +226,7 @@ The drag is the keyboard's too. On a focused handle:
 
 Escape cancels a pointer drag too. The focus stays on the moved node's handle after the drop. Tell keyboard users the keys: the
 example names a help text as each handle's `aria-describedby`. The engine announces each step as
-data (`grab`, `drag-over`, `drop`, `cancel`) to `onAnnounce`; the words in your live region are
+data (`grab`, `drag-over`, `drop`, `cancel`) to `onAnnounce` (`@announce` in Vue); the words in your live region are
 yours ([the engine](/docs/api/engine#announcements)).
 
 From code, the engine's `grab`, `drop` and `cancel-drag` actions do the same:
@@ -186,7 +259,7 @@ indicator where the answer is no. Disabled nodes, `maxLevels` and the root group
 add your own rules with a middleware that vetoes:
 
 ```ts title="rules-stay-in-their-group.ts"
-import { type QueryBuilderModel, veto } from "@fragiola/query-builder-react";
+import { type QueryBuilderModel, veto } from "@fragiola/query-builder";
 
 /** Rules never leave their group: a drag offers only places in the same group. */
 export function keepRulesInTheirGroup(model: QueryBuilderModel) {

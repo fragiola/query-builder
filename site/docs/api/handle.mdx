@@ -8,6 +8,9 @@ handles: one of them is the query's tab stop, and the arrows move the focus from
 With `dragAndDrop()` it is also the drag handle. Its content (an icon) and its accessible name are
 yours.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - **One tab stop for the structure.** The handle of the node last focused is `tabindex="0"`, the
@@ -32,6 +35,8 @@ handle.
 
 ## Usage
 
+<Framework name="react">
+
 ```tsx title="rule-handle.tsx"
 import { QueryBuilder, useRuleField } from "@fragiola/query-builder-react";
 
@@ -53,6 +58,32 @@ export function RuleHandle() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-handle.vue"
+<script setup lang="ts">
+import { QueryBuilder, useRuleField } from "@fragiola/query-builder-vue";
+
+const { state } = useRuleField();
+</script>
+
+<template>
+    <!-- the state is in data-*: `.handle[data-dragging]`, `.handle[tabindex="0"]` -->
+    <QueryBuilder.Handle :aria-label="`Move rule: ${state.field}`" aria-describedby="query-keys-help" class="handle">
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+            <circle cx="4" cy="3" r="1" />
+            <circle cx="8" cy="3" r="1" />
+            <circle cx="4" cy="9" r="1" />
+            <circle cx="8" cy="9" r="1" />
+        </svg>
+    </QueryBuilder.Handle>
+</template>
+```
+
+</Framework>
 
 Inside a `QueryBuilder.Rule` or `QueryBuilder.Group` it needs no `nodeId`. Give the root group a
 handle too: it is where the tab stop starts.

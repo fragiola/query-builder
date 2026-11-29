@@ -75,6 +75,8 @@ invalid rule does not make its group invalid, so an edit revalidates only the no
 
 Show the reasons beside the rule, read again after each commit:
 
+<Framework name="react">
+
 ```tsx
 const REASONS: Readonly<Record<string, string>> = {
     "age-range": "Age must be a whole number from 0 to 130.",
@@ -98,12 +100,64 @@ function RuleReasons() {
 }
 ```
 
-`useRule` re-renders when the rule's `invalid` state changes, so the list follows. A component
-that shows the whole query's state subscribes to the model:
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-reasons.vue"
+<script setup lang="ts">
+import { useQueryBuilder, useRule, useRuleValue } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+
+const REASONS: Readonly<Record<string, string>> = {
+    "age-range": "Age must be a whole number from 0 to 130.",
+    "empty-group": "Add at least one rule.",
+    "invalid-value": "This value does not fit the operator.",
+};
+
+const { model } = useQueryBuilder();
+const { state } = useRule();
+// the model is no reactive state: the computed reads what changes with the reasons
+const value = useRuleValue();
+const reasons = computed(() => {
+    value.state.value;
+    return state.value.invalid
+        ? (model.get("validation-by", { nodeId: state.value.nodeId })?.reasons ?? [])
+        : [];
+});
+</script>
+
+<template>
+    <ul :id="`${state.nodeId}-reasons`">
+        <li v-for="reason in reasons" :key="String(reason)">{{ REASONS[String(reason)] ?? String(reason) }}</li>
+    </ul>
+</template>
+```
+
+</Framework>
+
+`useRule` re-renders when the rule's `invalid` state changes, so the list follows. (In Vue, the
+model is not reactive: a computed reads the refs that change with the reasons, here the rule's
+state and its value's.) A component that shows the whole query's state subscribes to the model:
+
+<Framework name="react">
 
 ```tsx
 const valid = useSyncExternalStore(model.subscribe, () => model.is("query-valid"));
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```ts
+const valid = shallowRef(model.is("query-valid"));
+onScopeDispose(model.subscribe(() => {
+    valid.value = model.is("query-valid");
+}));
+```
+
+</Framework>
 
 ## Style it from the state
 
@@ -115,6 +169,8 @@ reasons with `aria-describedby`:
 [data-query-builder-part="rule"][data-invalid] { border-inline-start: 3px solid crimson; }
 [data-query-builder-part="value"][aria-invalid="true"] { border-color: crimson; }
 ```
+
+<Framework name="react">
 
 ```tsx
 function TextValue({ ruleId }: { ruleId: string }) {
@@ -130,6 +186,26 @@ function TextValue({ ruleId }: { ruleId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="text-value.vue"
+<script setup lang="ts">
+import { useRuleValue } from "@fragiola/query-builder-vue";
+
+const props = defineProps<{ ruleId: string }>();
+const { state, props: attributes, set } = useRuleValue(() => props.ruleId);
+</script>
+
+<template>
+    <input v-bind="attributes" aria-label="Value" :aria-describedby="`${props.ruleId}-reasons`"
+        :value="String(state.value ?? '')" @input="set(($event.target as HTMLInputElement).value)" />
+</template>
+```
+
+</Framework>
 
 ## Before a save
 

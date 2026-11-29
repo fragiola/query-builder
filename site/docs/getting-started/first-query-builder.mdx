@@ -18,10 +18,12 @@ which work the same way.
 
 A field is a `name` the rules refer to and a `datatype` (`text`, `number`, `boolean`, `date`,
 `select`), which gives its operators, its default value and the editor its value needs. Anything
-else on it is yours: here a `label`, which the package never reads and your controls render.
+else on it is yours: here a `label`, which the package never reads and your controls render. (The
+types are the core's, `@fragiola/query-builder`; the React and the Vue package re-export them, so
+an app imports them from its own package.)
 
 ```ts title="fields.ts"
-import type { FieldConfig } from "@fragiola/query-builder-react";
+import type { FieldConfig } from "@fragiola/query-builder";
 
 export type AppField = FieldConfig & { readonly label: string };
 
@@ -63,7 +65,7 @@ The query is a JSON document: a root group whose `rules` are rules and groups. I
 server stores and sends back. Ids may be left out: the model makes them.
 
 ```ts title="query.ts"
-import type { QueryDocumentJson } from "@fragiola/query-builder-react";
+import type { QueryDocumentJson } from "@fragiola/query-builder";
 
 export const QUERY: QueryDocumentJson = {
     version: 1,
@@ -84,10 +86,13 @@ export const QUERY: QueryDocumentJson = {
 
 ## Create the model once and render the root
 
-`createQueryBuilderModel` loads the document with the fields. Create it once, in `useState`: a
-new model is a new query builder, and every part would mount again. `QueryBuilder.Root` gives it
-an engine; `QueryBuilder.Group` without a `nodeId` is the root group, a `role="group"` that you
-name.
+`createQueryBuilderModel` loads the document with the fields. `QueryBuilder.Root` gives it an
+engine; `QueryBuilder.Group` without a `nodeId` is the root group, a `role="group"` that you name.
+
+<Framework name="react">
+
+Create the model once, in `useState`: a new model is a new query builder, and every part would
+mount again.
 
 ```tsx title="members-filter.tsx"
 import {
@@ -146,16 +151,73 @@ then `or`); its label is yours, from its state. `QueryBuilder.Rules` is the grou
 `role="list"`: it puts each child in a `listitem` and calls your function with `{ id, type }`
 ([Composition](/docs/concepts/composition)).
 
+</Framework>
+
+<Framework name="vue">
+
+Create the model once, in `<script setup>`, and never inside `ref()` or `reactive()`: the query
+is frozen data that stays out of Vue's reactivity (each part subscribes to its own node), and a new
+model is a new query builder, every part mounted again.
+
+```vue title="members-filter.vue"
+<script setup lang="ts">
+import { createQueryBuilderModel, QueryBuilder } from "@fragiola/query-builder-vue";
+import AddRule from "./add-rule.vue";
+import { FIELDS } from "./fields";
+import { QUERY } from "./query";
+import RuleRow from "./rule-row.vue";
+
+const model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model" class="query">
+        <QueryBuilder.Group aria-label="Members filter" class="group">
+            <div class="group-header">
+                <QueryBuilder.Combinator v-slot="{ combinator }">{{ combinator.toUpperCase() }}</QueryBuilder.Combinator>
+                <AddRule />
+            </div>
+            <!-- the slot reads only its scope: Vue keeps it the same, so an edit calls no child again -->
+            <QueryBuilder.Rules v-slot="{ child }" class="rules">
+                <RuleRow :node-id="child.id" />
+            </QueryBuilder.Rules>
+        </QueryBuilder.Group>
+    </QueryBuilder.Root>
+</template>
+```
+
+```vue title="add-rule.vue"
+<script setup lang="ts">
+import { useQueryBuilder } from "@fragiola/query-builder-vue";
+
+const { model } = useQueryBuilder();
+</script>
+
+<template>
+    <button type="button" @click="model.run('rule.add', { groupId: model.get('query').id })">Add rule</button>
+</template>
+```
+
+`QueryBuilder.Combinator` is a button that switches the group to the next combinator (`and`,
+then `or`); its label is yours, from the state its default slot receives. `QueryBuilder.Rules` is
+the group's `role="list"`: it puts each child in a `listitem` and renders its default slot with
+`{ child }`, a `{ id, type }` that stays the same object while the child does
+([Composition](/docs/concepts/composition)).
+
+</Framework>
+
 </Step>
 <Step>
 
 ## Render a rule and its controls
 
 `QueryBuilder.Rule` is the rule's element, with its state as `data-*` attributes. It renders no
-control: each one is your element with a part hook, `useRuleField`, `useRuleOperator` and
-`useRuleValue`. Each hook gives `{ state, props, set }`: what the control shows, the attributes to
-spread on your element, and `set(value)`, which runs the command. Inside a `QueryBuilder.Rule`, the
-hooks find their rule by themselves.
+control: each one is your element with a part hook (a composable in Vue), `useRuleField`,
+`useRuleOperator` and `useRuleValue`. Each gives `{ state, props, set }`: what the control shows,
+the attributes to spread on your element, and `set(value)`, which runs the command. Inside a
+`QueryBuilder.Rule`, they find their rule by themselves.
+
+<Framework name="react">
 
 ```tsx title="rule-row.tsx"
 import {
@@ -277,6 +339,107 @@ function ValueInput() {
     }
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+In Vue, `state` and `props` are computed refs: bind `props` with `v-bind`, and the template
+unwraps `state`. Each control is its own component, so a keystroke in the value re-renders the
+value's component only.
+
+```vue title="rule-row.vue"
+<script setup lang="ts">
+import { QueryBuilder, useQueryBuilder } from "@fragiola/query-builder-vue";
+import FieldSelect from "./field-select.vue";
+import OperatorSelect from "./operator-select.vue";
+import ValueInput from "./value-input.vue";
+
+const props = defineProps<{ nodeId: string }>();
+const { model } = useQueryBuilder();
+</script>
+
+<template>
+    <QueryBuilder.Rule :node-id="props.nodeId" class="rule">
+        <FieldSelect />
+        <OperatorSelect />
+        <ValueInput />
+        <button type="button" aria-label="Remove rule" @click="model.run('node.remove', { nodeId: props.nodeId })">×</button>
+    </QueryBuilder.Rule>
+</template>
+```
+
+```vue title="field-select.vue"
+<script setup lang="ts">
+import { useRuleField } from "@fragiola/query-builder-vue";
+import { fieldLabel } from "./fields";
+
+const { state, props, set } = useRuleField();
+</script>
+
+<template>
+    <select v-bind="props" aria-label="Field" :value="state.field"
+        @change="set(($event.target as HTMLSelectElement).value)">
+        <option v-for="name in state.fields" :key="name" :value="name">{{ fieldLabel(name) }}</option>
+    </select>
+</template>
+```
+
+```vue title="operator-select.vue"
+<script setup lang="ts">
+import { useRuleOperator } from "@fragiola/query-builder-vue";
+import { OPERATOR_LABELS } from "./fields";
+
+const { state, props, set } = useRuleOperator();
+</script>
+
+<template>
+    <select v-bind="props" aria-label="Operator" :value="state.operator"
+        @change="set(($event.target as HTMLSelectElement).value)">
+        <option v-for="operator in state.operators" :key="operator" :value="operator">{{ OPERATOR_LABELS[operator] ?? operator }}</option>
+    </select>
+</template>
+```
+
+```vue title="value-input.vue"
+<script setup lang="ts">
+import {
+    type FieldOption,
+    type FieldOptionGroup,
+    useRuleValue,
+} from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+
+// the control the field's datatype calls for (`state.editor`)
+const { state, props, set } = useRuleValue();
+
+const options = computed(() =>
+    state.value.options.flatMap((option: FieldOption | FieldOptionGroup) =>
+        Array.isArray(option.options)
+            ? [...(option as FieldOptionGroup).options]
+            : [option as FieldOption],
+    ),
+);
+
+function typed(text: string) {
+    return state.value.editor === "number" && text !== "" ? Number(text) : text;
+}
+</script>
+
+<template>
+    <input v-if="state.editor === 'checkbox'" v-bind="props" type="checkbox" aria-label="Value"
+        :checked="state.value === true" @change="set(($event.target as HTMLInputElement).checked)" />
+    <select v-else-if="state.editor === 'select'" v-bind="props" aria-label="Value" :value="String(state.value)"
+        @change="set(($event.target as HTMLSelectElement).value)">
+        <option v-for="option in options" :key="String(option.value)" :value="String(option.value)">{{ typeof option.label === "string" ? option.label : String(option.value) }}</option>
+    </select>
+    <input v-else-if="state.editor !== 'none'" v-bind="props" aria-label="Value"
+        :type="state.editor === 'number' || state.editor === 'date' ? state.editor : 'text'"
+        :value="String(state.value ?? '')" @input="set(typed(($event.target as HTMLInputElement).value))" />
+</template>
+```
+
+</Framework>
 
 Choosing another field runs `rule.set-field`, which resets the operator and the value to the new
 field's defaults, so the operator list and the value editor follow. Typing in a value runs

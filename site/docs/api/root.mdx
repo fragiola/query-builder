@@ -8,12 +8,16 @@ created, makes the engine of that model (the structure's keyboard, the focus aft
 installed features), attaches the engine to its element and renders only its children: you
 compose `QueryBuilder.Group` and the rest inside it.
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
 ## Behaviour
 
 - There is no WAI-ARIA pattern for a query builder. The root is a plain `div` with no role; the
   groups inside it are `role="group"` and their children `role="list"` of `listitem`s
   ([keyboard and accessibility](/docs/concepts/keyboard-and-accessibility)).
-- The model is the app's: create it once (`useState`) and pass it. A new model identity is a new
+- The model is the app's: create it once (`useState`; in Vue, in `<script setup>`, outside
+  `ref()` and `reactive()`) and pass it. A new model identity is a new
   query builder: the engine is made again, every part renders again and the focus is lost. That is
   how a restore, an import or an undo loads a document
   ([persistence and undo](/docs/guides/persistence-and-undo)).
@@ -23,7 +27,7 @@ compose `QueryBuilder.Group` and the rest inside it.
   same features is the same engine.
 - Every part inside subscribes to its own node only, so an edit re-renders the parts that show it
   and nothing else ([performance](/docs/concepts/performance)).
-- `onAnnounce` receives what the engine announces, as data: a structural command committed
+- `onAnnounce` (`@announce` in Vue) receives what the engine announces, as data: a structural command committed
   (`rule.add`, `node.remove`, `node.move`, …) or a drag's step (`grab`, `drag-over`, `drop`,
   `cancel`). Put your words in a live region ([announcements](/docs/api/engine#announcements)).
 
@@ -31,6 +35,8 @@ It renders `data-query-builder-part="root"`, and `data-dragging` while a drag is
 `dragAndDrop()`).
 
 ## Usage
+
+<Framework name="react">
 
 ```tsx title="query.tsx"
 import {
@@ -73,6 +79,50 @@ export function Query() {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="query.vue"
+<script setup lang="ts">
+import {
+    type Announcement,
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+} from "@fragiola/query-builder-vue";
+import { ref } from "vue";
+
+const FIELDS: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+];
+
+const model = createQueryBuilderModel(
+    { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+    { fields: FIELDS },
+);
+const message = ref("");
+
+function announce(announcement: Announcement) {
+    if (announcement.kind === "rule.add") message.value = "Rule added";
+    if (announcement.kind === "node.remove") message.value = "Removed";
+}
+</script>
+
+<template>
+    <!-- the state is in data-*: `.query[data-dragging]` styles a drag -->
+    <QueryBuilder.Root :model="model" class="query" @announce="announce">
+        <QueryBuilder.Group aria-label="Query">
+            <!-- the header and QueryBuilder.Rules -->
+        </QueryBuilder.Group>
+        <p role="status">{{ message }}</p>
+    </QueryBuilder.Root>
+</template>
+```
+
+</Framework>
+
 ## Props
 
 The root's own props (`RootProps<T, F>`). It also takes the [common props](#common-props) and every
@@ -109,12 +159,33 @@ Handlers you pass are composed with the part's, the part's first. A `render` fun
 `RenderedProps`: spread them on the element it returns (their `ref` is a callback ref, so it fits
 any element).
 
+<Framework name="react">
+
 ```tsx
 <QueryBuilder.Group
     aria-label="Query"
     render={(props, state) => <fieldset {...props} disabled={state.disabled} />}
 />
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<QueryBuilder.Group aria-label="Query">
+    <template #render="{ props, state, children }">
+        <fieldset v-bind="props" :disabled="state.disabled"><component :is="children" /></fieldset>
+    </template>
+</QueryBuilder.Group>
+```
+
+In Vue, `render` is `as` (a tag or a component) or the `#render` scoped slot, `className` and
+`style` are plain `class` and `style` with no function form (the state is in `data-*`, and in the
+slot's `state`), and a template ref on a part is its component, its element `$el`
+([Vue primitives](/docs/api/vue)).
+
+</Framework>
 
 The parts render no text and no `aria-label` of their own: the accessible names are yours
 ([accessible names](/docs/getting-started/accessible-names)). Their state is in `data-*`

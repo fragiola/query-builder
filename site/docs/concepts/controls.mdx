@@ -5,7 +5,7 @@ description: A rule's field, operator, value and value source, and a group's com
 
 The package renders no input, select or button for a value: how an element holds one (a number
 input, two inputs for a `between`, a multiselect, a combobox with search) is your app's. Instead,
-each control is a **part hook** on your element. It gives what the control shows, the attributes
+each control is a **part hook** on your element (a composable, in Vue). It gives what the control shows, the attributes
 to spread on it, and a function that runs its command.
 
 ## The part hooks
@@ -19,15 +19,20 @@ to spread on it, and a function that runs its command.
 | `useGroupCombinator(groupId?)` | the group's combinator | `group.set-combinator` |
 
 Each returns `{ state, props, set }`. The id defaults to the enclosing `QueryBuilder.Rule` (or
-`QueryBuilder.Group`), so a control inside a rule needs no prop.
+`QueryBuilder.Group`), so a control inside a rule needs no prop. In Vue the id is a value, a ref
+or a getter (`useRuleValue(() => props.ruleId)`), and `state` and `props` are computed refs: the
+template unwraps them, a script reads `state.value`. Call a composable in `setup`.
 
 - **`state`** is what the control shows: the current value and the options to offer, plus
   `disabled` (the rule or a group above it is locked).
 - **`props`** are the part attributes (`data-query-builder-part`, `data-node-id`,
-  `data-disabled`) and `disabled`; the value's add `aria-invalid`. Spread them on your element.
+  `data-disabled`) and `disabled`; the value's add `aria-invalid`. Spread them on your element
+  (`v-bind="props"` in Vue).
   They carry no `value` and no `onChange`: you bind those, in your element's own terms.
 - **`set(value)`** runs the command. It is stable for the node, and a refused command (a locked
   rule) changes nothing.
+
+<Framework name="react">
 
 ```tsx
 import { useRuleOperator } from "@fragiola/query-builder-react";
@@ -50,6 +55,28 @@ function OperatorSelect() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="operator-select.vue"
+<script setup lang="ts">
+import { useRuleOperator } from "@fragiola/query-builder-vue";
+import { OPERATOR_LABELS } from "./fields";
+
+const { state, props, set } = useRuleOperator();
+</script>
+
+<template>
+    <select v-bind="props" aria-label="Operator" :value="state.operator"
+        @change="set(($event.target as HTMLSelectElement).value)">
+        <option v-for="operator in state.operators" :key="operator" :value="operator">{{ OPERATOR_LABELS[operator] ?? operator }}</option>
+    </select>
+</template>
+```
+
+</Framework>
 
 ## What each state holds
 
@@ -83,6 +110,8 @@ fields it may name as `{ value: name }`.
 never a joined string. A number input gives text; convert it before `set`, so the document holds
 a number:
 
+<Framework name="react">
+
 ```tsx
 import { type JsonValue, type RuleValueState, useRuleValue } from "@fragiola/query-builder-react";
 
@@ -99,9 +128,46 @@ function ValueEditor() {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```ts title="value.ts"
+import type { JsonValue, RuleValueState, useRuleValue } from "@fragiola/query-builder-vue";
+
+/** What `useRuleValue` gives, handed to the control the value calls for. */
+export type ValueControl = ReturnType<typeof useRuleValue>;
+
+export const typed = (state: RuleValueState, text: string): JsonValue =>
+    state.editor === "number" && text !== "" ? Number(text) : text;
+```
+
+```vue title="value-editor.vue"
+<script setup lang="ts">
+import { useRuleValue } from "@fragiola/query-builder-vue";
+import ValueBounds from "./value-bounds.vue";
+import ValueList from "./value-list.vue";
+import ValueSingle from "./value-single.vue";
+
+const control = useRuleValue();
+const { state } = control;
+</script>
+
+<template>
+    <template v-if="state.arity === 0" />
+    <ValueBounds v-else-if="state.arity === 2" :control="control" />
+    <ValueList v-else-if="state.arity === 'n'" :control="control" />
+    <ValueSingle v-else :control="control" />
+</template>
+```
+
+</Framework>
+
 ## Between: two inputs
 
 A `between` (and `notBetween`) holds `[from, to]`. Render an input per bound, and set the pair:
+
+<Framework name="react">
 
 ```tsx
 type ValueControl = ReturnType<typeof useRuleValue>;
@@ -132,6 +198,41 @@ function Bounds({ control }: { control: ValueControl }) {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="value-bounds.vue"
+<script setup lang="ts">
+import type { JsonValue } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+import { typed, type ValueControl } from "./value";
+
+const { control } = defineProps<{ control: ValueControl }>();
+const { state, props, set } = control;
+const bounds = computed(() => {
+    const [from = "", to = ""] = Array.isArray(state.value.value) ? state.value.value : [];
+    return [from, to];
+});
+
+function edit(at: 0 | 1, event: Event) {
+    const next: JsonValue[] = [...bounds.value];
+    next[at] = typed(state.value, (event.target as HTMLInputElement).value);
+    set(next);
+}
+</script>
+
+<template>
+    <input v-bind="props" aria-label="From" :type="state.editor === 'date' ? 'date' : 'number'"
+        :value="String(bounds[0] ?? '')" @input="edit(0, $event)" />
+    <span aria-hidden="true">and</span>
+    <input v-bind="props" aria-label="To" :type="state.editor === 'date' ? 'date' : 'number'"
+        :value="String(bounds[1] ?? '')" @input="edit(1, $event)" />
+</template>
+```
+
+</Framework>
+
 The formatters write numeric bounds in order (`18 AND 65` even from `[65, 18]`) unless their
 `preserveOrder` option keeps them as typed.
 
@@ -139,6 +240,8 @@ The formatters write numeric bounds in order (`18 AND 65` even from `[65, 18]`) 
 
 An `in` (and `notIn`) holds an array. On a select field (`editor` is `multiselect`), a checkbox
 per option is a clear control:
+
+<Framework name="react">
 
 ```tsx
 function List({ control }: { control: ValueControl }) {
@@ -168,6 +271,39 @@ function List({ control }: { control: ValueControl }) {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="value-list.vue"
+<script setup lang="ts">
+import type { FieldOption } from "@fragiola/query-builder-vue";
+import { computed } from "vue";
+import { flat } from "./options";
+import type { ValueControl } from "./value";
+
+const { control } = defineProps<{ control: ValueControl }>();
+const { state, props, set } = control;
+const chosen = computed(() => (Array.isArray(state.value.value) ? state.value.value : []));
+
+function toggle(option: FieldOption, checked: boolean) {
+    set(checked ? [...chosen.value, option.value] : chosen.value.filter((each) => each !== option.value));
+}
+</script>
+
+<template>
+    <fieldset v-bind="props" aria-label="Values">
+        <label v-for="option in flat(state.options)" :key="String(option.value)">
+            <input type="checkbox" :disabled="props.disabled" :checked="chosen.includes(option.value)"
+                @change="toggle(option, ($event.target as HTMLInputElement).checked)" />
+            {{ String(option.label ?? option.value) }}
+        </label>
+    </fieldset>
+</template>
+```
+
+</Framework>
+
 On a text or number field, a list of typed values (chips, one input per value) works the same
 way: `set` the whole new array. The [multi-value](/examples/multi-value) example shows the three.
 
@@ -179,6 +315,8 @@ A field whose `valueSources` include `"field"` can compare with another field: `
 `useRuleValueSource` gives the choice; once the source is `field`, the value control's `editor` is
 `select` and its `options` are the fields `comparableFields` allows, so the same value control
 renders a field select:
+
+<Framework name="react">
 
 ```tsx
 import { useRuleValueSource } from "@fragiola/query-builder-react";
@@ -200,6 +338,28 @@ function SourceToggle() {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="source-toggle.vue"
+<script setup lang="ts">
+import { useRuleValueSource } from "@fragiola/query-builder-vue";
+
+const { state, props, set } = useRuleValueSource();
+</script>
+
+<template>
+    <select v-if="state.valueSources.length > 1" v-bind="props" aria-label="Compare with" :value="state.valueSource"
+        @change="set(($event.target as HTMLSelectElement).value === 'field' ? 'field' : 'value')">
+        <option value="value">a value</option>
+        <option value="field">another field</option>
+    </select>
+</template>
+```
+
+</Framework>
+
 Switching the source resets the value: to the first comparable field, or to the field's default.
 The [compare fields](/examples/compare-fields) example labels each option with the field's own
 label.
@@ -210,6 +370,8 @@ label.
 
 `QueryBuilder.Combinator` is a button that cycles the combinators. For a select or a segmented
 control, use `useGroupCombinator` on your own element:
+
+<Framework name="react">
 
 ```tsx
 import { useGroupCombinator } from "@fragiola/query-builder-react";
@@ -233,9 +395,30 @@ function CombinatorSelect() {
 }
 ```
 
+</Framework>
+
+<Framework name="vue">
+
+```vue title="combinator-select.vue"
+<script setup lang="ts">
+import { useGroupCombinator } from "@fragiola/query-builder-vue";
+
+const { state, props, set } = useGroupCombinator();
+</script>
+
+<template>
+    <select v-bind="props" aria-label="Combinator" :value="state.combinator"
+        @change="set(($event.target as HTMLSelectElement).value)">
+        <option v-for="combinator in state.combinators" :key="combinator" :value="combinator">{{ combinator.toUpperCase() }}</option>
+    </select>
+</template>
+```
+
+</Framework>
+
 ## One control per render
 
-Each hook subscribes to its own slice of its node: typing in a value re-renders that value
-control only, not the rule, its other controls, its siblings or its groups
+Each hook (each composable) subscribes to its own slice of its node: typing in a value
+re-renders that value control only, not the rule, its other controls, its siblings or its groups
 ([Performance](/docs/concepts/performance)). Keep each control in a component of its own, as
 above, so a keystroke renders nothing else.

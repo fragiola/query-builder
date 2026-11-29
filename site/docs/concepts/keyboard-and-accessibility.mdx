@@ -18,11 +18,25 @@ header). Its `QueryBuilder.Rules` is a `role="list"` and each child sits in a `r
 so a screen reader says "Members filter, group" and then "list, 3 items" as the user enters it,
 with the depth of a nested group read from the groups around it.
 
+<Framework name="react">
+
 ```tsx
 <QueryBuilder.Group aria-label="Members filter">
     <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>
 </QueryBuilder.Group>
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<QueryBuilder.Group aria-label="Members filter">
+    <QueryBuilder.Rules v-slot="{ child }"><RuleRow :node-id="child.id" /></QueryBuilder.Rules>
+</QueryBuilder.Group>
+```
+
+</Framework>
 
 ## One tab stop for the structure
 
@@ -38,6 +52,8 @@ Tab again goes on to the controls, which keep their own order. On a handle:
 | Left | the parent group |
 | Right | a group's first child |
 
+<Framework name="react">
+
 ```tsx
 function RuleHandle() {
     const { state } = useRuleField();
@@ -48,6 +64,28 @@ function RuleHandle() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-handle.vue"
+<script setup lang="ts">
+import { QueryBuilder, useRuleField } from "@fragiola/query-builder-vue";
+import { GripVertical } from "@lucide/vue";
+import { fieldLabel } from "./fields";
+
+const { state } = useRuleField();
+</script>
+
+<template>
+    <QueryBuilder.Handle :aria-label="`Rule: ${fieldLabel(state.field)}`" aria-describedby="query-help">
+        <GripVertical aria-hidden="true" />
+    </QueryBuilder.Handle>
+</template>
+```
+
+</Framework>
 
 A handle's state has `tabStop`, for a style that marks the active node. Your code can move the
 focus too: `engine.run("focus", { nodeId })`, with the engine from `useQueryBuilder()`, and
@@ -68,6 +106,8 @@ Places the model would refuse (a locked group, past `maxLevels`, a middleware's 
 Without the feature, the root ships none of this code, and your own buttons move nodes with
 `node.shift` (one place up or down) or `node.move` ([Drag and drop](/docs/guides/drag-and-drop)).
 
+<Framework name="react">
+
 ```tsx
 import { dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
 
@@ -77,6 +117,24 @@ const FEATURES = [dragAndDrop()];
     {/* … */}
 </QueryBuilder.Root>;
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue
+<script setup lang="ts">
+import { dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model" :features="FEATURES"><!-- … --></QueryBuilder.Root>
+</template>
+```
+
+</Framework>
 
 ## Focus after an edit
 
@@ -92,13 +150,16 @@ focus. Give your nodes handles for this: the engine focuses handles, never your 
 
 ## Word the announcements
 
-Every structural change is announced as data, whoever ran it: `onAnnounce` on the root receives
+Every structural change is announced as data, whoever ran it: `onAnnounce` on the root
+(`@announce` in Vue) receives
 `{ kind, nodeId, to? }`. `kind` is a structural command's name (`rule.add`, `group.add`,
 `node.clone`, `node.group`, `group.ungroup`, `node.remove`, `node.move`, `node.shift`) or a
 move's step (`grab`, `drag-over`, `drop`, `cancel`), and `to` is where a move would land (`null`
 over no valid place). Edits of a field, an operator or a value are not announced: the control
 the user is on already says them. The package
 writes no text: turn each one into your words, in a live region of yours.
+
+<Framework name="react">
 
 ```tsx
 import { type Announcement, QueryBuilder } from "@fragiola/query-builder-react";
@@ -137,6 +198,55 @@ function AnnouncedFilter() {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="announced-filter.vue"
+<script setup lang="ts">
+import { type Announcement, createQueryBuilderModel, QueryBuilder } from "@fragiola/query-builder-vue";
+import { ref } from "vue";
+import { FIELDS } from "./fields";
+import GroupBlock from "./group-block.vue";
+import { QUERY } from "./query";
+
+const model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+const message = ref("");
+
+function announce(announcement: Announcement) {
+    switch (announcement.kind) {
+        case "rule.add":
+            message.value = "Rule added.";
+            break;
+        case "node.remove":
+            message.value = "Removed.";
+            break;
+        case "grab":
+            message.value = "Grabbed. Arrows move it, Enter drops it, Escape cancels.";
+            break;
+        case "drag-over":
+            message.value = announcement.to ? `Position ${announcement.to.index + 1}.` : "No place to drop here.";
+            break;
+        case "drop":
+            message.value = "Moved.";
+            break;
+        case "cancel":
+            message.value = "Move cancelled.";
+            break;
+    }
+}
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model" @announce="announce">
+        <GroupBlock />
+        <p role="status">{{ message }}</p>
+    </QueryBuilder.Root>
+</template>
+```
+
+</Framework>
 
 The [keyboard](/examples/keyboard) example words every announcement, naming the node by its
 place ("rule 2 of 3").

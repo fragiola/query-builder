@@ -8,9 +8,24 @@ description: Where a drag would drop, beside or inside its node - rendered only 
 node, with `data-position` (`before`, `after` or `inside`). It needs the `dragAndDrop()` feature on
 the root, and comes from the same subpath:
 
+In Vue, the same part comes from `@fragiola/query-builder-vue`: [Vue primitives](/docs/api/vue)
+maps its props, slots and events.
+
+<Framework name="react">
+
 ```ts
 import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```ts
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+```
+
+</Framework>
 
 ## Behaviour
 
@@ -29,6 +44,8 @@ It renders `data-query-builder-part="drop-indicator"`, `aria-hidden`, `data-posi
 
 ## Usage
 
+<Framework name="react">
+
 ```tsx title="rule-row.tsx"
 import { QueryBuilder } from "@fragiola/query-builder-react";
 import { DropIndicator } from "@fragiola/query-builder-react/drag-and-drop";
@@ -45,6 +62,30 @@ export function RuleRow({ nodeId }: { nodeId: string }) {
     );
 }
 ```
+
+</Framework>
+
+<Framework name="vue">
+
+```vue title="rule-row.vue"
+<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import { DropIndicator } from "@fragiola/query-builder-vue/drag-and-drop";
+
+const props = defineProps<{ nodeId: string }>();
+</script>
+
+<template>
+    <QueryBuilder.Rule :node-id="props.nodeId" class="rule">
+        <QueryBuilder.Handle aria-label="Move rule">⋮⋮</QueryBuilder.Handle>
+        <!-- the rule's controls -->
+        <!-- the state is in data-*: `.drop-indicator[data-copy]`, `[data-position="inside"]` -->
+        <DropIndicator class="drop-indicator" />
+    </QueryBuilder.Rule>
+</template>
+```
+
+</Framework>
 
 ```css title="drop-indicator.css"
 .rule {

@@ -7,6 +7,7 @@ import { valueProblem } from "../commands/values";
 import type { ValidationOutcome } from "../config/config-types";
 import type { QueryNode } from "../document/query-types";
 import type { JsonValue } from "../schema/json-schema";
+import { freeze } from "../state/store";
 
 /** A node's validation: whether it is valid, and why not (the core's codes and the app's reasons). */
 export interface NodeValidation {
@@ -51,7 +52,7 @@ export function validateNode(
         core("unknown-combinator");
     }
     add(model.options.validator?.(node));
-    result = Object.freeze({ valid, reasons: Object.freeze(reasons) });
+    result = freeze({ valid, reasons: freeze(reasons) });
     cache.set(node, result);
     return result;
 }

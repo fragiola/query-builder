@@ -4,15 +4,17 @@ import type { JsonValue } from "../schema/json-schema";
 import { arr, id, json, obj } from "../schema/schema-builders";
 import { defineCommand, ok } from "./define";
 
+/** A command as JSON: `{ command, payload }` (a batch's, or `dispatch`'s untrusted input). */
+export const envelopeSchema = obj({ command: id(), payload: json() }, [
+    "payload",
+]);
+
 export const batch = defineCommand({
     name: "batch",
-    payloadSchema: obj(
-        {
-            commands: arr(obj({ command: id(), payload: json() }, ["command"])),
-        },
-        ["commands"],
-    ),
-    resultSchema: obj({ results: arr(json()) }, ["results"]),
+    payloadSchema: obj({
+        commands: arr(envelopeSchema),
+    }),
+    resultSchema: obj({ results: arr(json()) }),
     reduce(payload, core) {
         const results: JsonValue[] = [];
         for (const [

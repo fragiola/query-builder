@@ -17,10 +17,17 @@ export const isFailure = (value: unknown): value is Failure =>
 export const refuse = (message: string, path?: string) =>
     fail("refused", message, path);
 
-/** Whether a node or one of its ancestors is disabled (a disabled group locks its subtree). */
-export const isDisabled = (core: ModelCore, nodeId: string) =>
+/**
+ * Whether a node or one of its ancestors carries a flag: `disabled` (a disabled group locks its
+ * subtree), `muted` (a muted group is left out of the formats with its subtree).
+ */
+export const flagged = (
+    core: ModelCore,
+    nodeId: string,
+    flag: "disabled" | "muted",
+) =>
     [nodeId, ...ancestorIds(core.store, nodeId)].some(
-        (id) => core.store.nodes.get(id)?.disabled,
+        (id) => core.store.nodes.get(id)?.[flag],
     );
 
 /** A node's parent group (the root has none). */
@@ -44,7 +51,7 @@ export function editable<K extends QueryNode["type"]>(
         return fail("not_found", `no ${type ?? "node"} "${nodeId}"`);
     }
     const lockedBy = fromParent ? core.store.parents.get(nodeId) : nodeId;
-    return lockedBy !== undefined && isDisabled(core, lockedBy)
+    return lockedBy !== undefined && flagged(core, lockedBy, "disabled")
         ? refuse(`"${nodeId}" is disabled`)
         : (node as Extract<QueryNode, { type: K }>);
 }

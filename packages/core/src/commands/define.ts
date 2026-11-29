@@ -43,7 +43,7 @@ export interface CommandDefinition<C extends CommandName = CommandName> {
 }
 
 /** The result schema most commands share: the id of the node changed or made. */
-export const nodeResult = obj({ id: id() }, ["id"]);
+export const nodeResult = obj({ id: id() });
 
 /** A command's success. */
 export const ok = <V>(value: V) => ({ ok: true, value }) as const;
@@ -66,18 +66,21 @@ export function fail(
     };
 }
 
-/** Declares a command; its schemas keep their literal types for the type tests. */
+/**
+ * Declares a command; its schemas keep their literal types for the type tests. The result schema
+ * defaults to `nodeResult` (the id of the node changed or made), what most commands return.
+ */
 export const defineCommand = <
     C extends CommandName,
     const P extends JsonSchema,
-    const R extends JsonSchema,
+    const R extends JsonSchema = typeof nodeResult,
 >(
-    definition: CommandDefinition<C> & {
+    definition: Omit<CommandDefinition<C>, "resultSchema"> & {
         readonly payloadSchema: P;
-        readonly resultSchema: R;
+        readonly resultSchema?: R;
     },
 ) =>
-    definition as Omit<
+    ({ resultSchema: nodeResult, ...definition }) as unknown as Omit<
         CommandDefinition<C>,
         "payloadSchema" | "resultSchema"
     > & {

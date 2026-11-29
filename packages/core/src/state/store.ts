@@ -13,6 +13,9 @@ export interface Store {
     log?: (() => void)[];
 }
 
+/** `Object.freeze`, short: the minifier renames it where `Object.freeze` stays as is. */
+export const freeze = Object.freeze;
+
 /** The ids of each `rules` array, kept for every array an edit carries over (D5). */
 export const childIds = new WeakMap<readonly QueryNode[], readonly string[]>();
 
@@ -20,7 +23,7 @@ export const childIds = new WeakMap<readonly QueryNode[], readonly string[]>();
 export function childIdsOf(group: Group): readonly string[] {
     let ids = childIds.get(group.rules);
     if (!ids) {
-        ids = Object.freeze(group.rules.map((node) => node.id));
+        ids = freeze(group.rules.map((node) => node.id));
         childIds.set(group.rules, ids);
     }
     return ids;
@@ -43,12 +46,12 @@ export function withFields<N extends QueryNode>(
     for (const key in fields) {
         if (copy[key] === undefined) delete copy[key];
     }
-    return Object.freeze(copy) as N;
+    return freeze(copy) as N;
 }
 
 /** A group with other rules (an edit that changes which children it has). */
 const withRules = (group: Group, rules: QueryNode[]) =>
-    withFields(group, { rules: Object.freeze(rules) });
+    withFields(group, { rules: freeze(rules) });
 
 /**
  * Puts `node` where the node with its id is, copying its ancestors up to the root: depth + 1 nodes

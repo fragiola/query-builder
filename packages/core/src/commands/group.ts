@@ -2,8 +2,8 @@
 // take its place).
 import type { Group } from "../document/query-types";
 import { bool, id, index, obj } from "../schema/schema-builders";
-import { detach, insert, replace, withFields } from "../state/store";
-import { defineCommand, nodeResult, ok } from "./define";
+import { detach, freeze, insert, replace, withFields } from "../state/store";
+import { defineCommand, ok } from "./define";
 import {
     editable,
     isFailure,
@@ -24,18 +24,17 @@ export const groupAdd = defineCommand({
             combinator: id(),
             not: bool(),
         },
-        ["groupId"],
+        ["index", "id", "combinator", "not"],
     ),
-    resultSchema: nodeResult,
     reduce(payload, core) {
         const groupId = newId(core, payload.id);
         if (isFailure(groupId)) return groupId;
-        const group: Group = Object.freeze({
+        const group: Group = freeze({
             type: "group",
             id: groupId,
             combinator: payload.combinator ?? core.config.combinators[0] ?? "",
             ...(payload.not && { not: true }),
-            rules: Object.freeze([]),
+            rules: freeze([]),
         });
         const refused =
             unplaceable(core, group, payload.groupId) ??
@@ -48,11 +47,7 @@ export const groupAdd = defineCommand({
 
 export const groupSetCombinator = defineCommand({
     name: "group.set-combinator",
-    payloadSchema: obj({ groupId: id(), combinator: id() }, [
-        "groupId",
-        "combinator",
-    ]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ groupId: id(), combinator: id() }),
     reduce({ groupId, combinator }, core) {
         const group = editable(core, groupId, "group");
         if (isFailure(group)) return group;
@@ -65,8 +60,7 @@ export const groupSetCombinator = defineCommand({
 
 export const groupSetNot = defineCommand({
     name: "group.set-not",
-    payloadSchema: obj({ groupId: id(), not: bool() }, ["groupId", "not"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ groupId: id(), not: bool() }),
     reduce({ groupId, not }, core) {
         const group = editable(core, groupId, "group");
         if (isFailure(group)) return group;
@@ -77,8 +71,7 @@ export const groupSetNot = defineCommand({
 
 export const groupUngroup = defineCommand({
     name: "group.ungroup",
-    payloadSchema: obj({ groupId: id() }, ["groupId"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ groupId: id() }),
     reduce({ groupId }, core) {
         const group = editable(core, groupId, "group");
         if (isFailure(group)) return group;

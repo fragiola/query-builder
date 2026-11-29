@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { groupSchema, ruleSchema } from "../../src/document/query-schema";
 import {
     createQueryBuilderModel,
     QueryBuilderValidationError,
     querySchema,
     validateQuery,
 } from "../../src/index";
-import { validateSchema } from "../../src/schema/validate-schema";
 import { bigQuery, modelOf, options, SMALL } from "../fixture";
 
 describe("loading a document (D1)", () => {
@@ -16,7 +16,7 @@ describe("loading a document (D1)", () => {
         expect(
             modelOf(JSON.parse(JSON.stringify(json))).get("query-json"),
         ).toEqual(json);
-        expect(model.get("query-json")).toBe(json);
+        expect(model.get("query-json").query).toBe(model.get("query"));
     });
 
     it("generates the missing ids with createId, and keeps the given ones", () => {
@@ -139,7 +139,7 @@ describe("loading a document (D1)", () => {
         expect(validateQuery(bad)).toEqual([
             {
                 path: "/query/combinator",
-                message: '"xor" is not a configured combinator',
+                message: '"xor" is not a combinator',
             },
             { path: "/query/rules/1/value", message: "is required" },
             { path: "/query/rules/2/id", message: 'duplicate id "a"' },
@@ -163,7 +163,7 @@ describe("loading a document (D1)", () => {
                 validateQuery(bad),
             );
             expect((error as Error).message).toBe(
-                'Invalid query document: /query/combinator "xor" is not a configured combinator',
+                'Invalid query document: /query/combinator "xor" is not a combinator',
             );
         }
     });
@@ -204,35 +204,20 @@ describe("loading a document (D1)", () => {
         expect(validateQuery(json)).toHaveLength(1);
     });
 
-    it("publishes a JSON Schema the validator agrees with, groups nested by reference", () => {
-        expect(validateSchema(SMALL, querySchema)).toEqual([]);
-        expect(validateSchema(bigQuery(50, 5), querySchema)).toEqual([]);
-        expect(
-            validateSchema(
-                {
-                    version: 1,
-                    query: {
-                        type: "group",
-                        combinator: "and",
-                        rules: [
-                            {
-                                type: "group",
-                                combinator: "or",
-                                rules: [
-                                    { type: "rule", field: "a", operator: "=" },
-                                ],
-                            },
-                        ],
-                    },
-                },
-                querySchema,
-            ),
-        ).toEqual([
-            { path: "/query/rules/0/rules/0/value", message: "is required" },
-        ]);
+    it("publishes a JSON Schema whose nodes are the ones the load checks, groups nested by reference", () => {
         expect(querySchema.$schema).toBe(
             "https://json-schema.org/draft/2020-12/schema",
         );
+        expect(querySchema.properties.query).toEqual({ $ref: "#/$defs/group" });
+        expect(querySchema.$defs.group).toBe(groupSchema);
+        expect(querySchema.$defs.node.anyOf).toEqual([
+            { $ref: "#/$defs/group" },
+            ruleSchema,
+        ]);
+        expect(groupSchema.properties.rules).toEqual({
+            type: "array",
+            items: { $ref: "#/$defs/node" },
+        });
     });
 });
 

@@ -92,41 +92,39 @@ describe("rule-controls-by (D10)", () => {
         expect(model.get("rule-controls-by", { ruleId: "r2" })).toEqual({
             disabled: false,
             invalid: false,
-            field: {
-                value: "age",
-                options: [
-                    "firstName",
-                    "lastName",
-                    "age",
-                    "height",
-                    "isMember",
-                    "birthday",
-                    "country",
-                ],
-            },
-            operator: {
-                value: ">",
-                options: [
-                    "=",
-                    "!=",
-                    "<",
-                    "<=",
-                    ">",
-                    ">=",
-                    "between",
-                    "notBetween",
-                    "in",
-                    "notIn",
-                    "null",
-                    "notNull",
-                ],
-            },
-            valueSource: { value: "value", options: ["value", "field"] },
-            value: { value: 30, editor: "number", arity: 1, options: [] },
+            field: "age",
+            fields: [
+                "firstName",
+                "lastName",
+                "age",
+                "height",
+                "isMember",
+                "birthday",
+                "country",
+            ],
+            operator: ">",
+            operators: [
+                "=",
+                "!=",
+                "<",
+                "<=",
+                ">",
+                ">=",
+                "between",
+                "notBetween",
+                "in",
+                "notIn",
+                "null",
+                "notNull",
+            ],
+            valueSource: "value",
+            valueSources: ["value", "field"],
+            value: 30,
+            editor: "number",
+            arity: 1,
+            options: [],
         });
-        expect(
-            model.get("rule-controls-by", { ruleId: "r3" })?.value,
-        ).toMatchObject({
+        expect(model.get("rule-controls-by", { ruleId: "r3" })).toMatchObject({
             editor: "multiselect",
             arity: "n",
             options: [
@@ -139,13 +137,15 @@ describe("rule-controls-by (D10)", () => {
             ],
         });
         model.run("rule.set-operator", { ruleId: "r2", operator: "between" });
-        expect(
-            model.get("rule-controls-by", { ruleId: "r2" })?.value,
-        ).toMatchObject({ editor: "number", arity: 2 });
+        expect(model.get("rule-controls-by", { ruleId: "r2" })).toMatchObject({
+            editor: "number",
+            arity: 2,
+        });
         model.run("rule.set-operator", { ruleId: "r2", operator: "null" });
-        expect(
-            model.get("rule-controls-by", { ruleId: "r2" })?.value,
-        ).toMatchObject({ editor: "none", arity: 0 });
+        expect(model.get("rule-controls-by", { ruleId: "r2" })).toMatchObject({
+            editor: "none",
+            arity: 0,
+        });
         expect(model.get("rule-controls-by", { ruleId: "g1" })).toBeUndefined();
     });
 
@@ -155,7 +155,8 @@ describe("rule-controls-by (D10)", () => {
             ruleId: "r2",
             valueSource: "field",
         });
-        expect(model.get("rule-controls-by", { ruleId: "r2" })?.value).toEqual({
+        expect(model.get("rule-controls-by", { ruleId: "r2" })).toMatchObject({
+            valueSource: "field",
             value: "height",
             editor: "select",
             arity: 1,

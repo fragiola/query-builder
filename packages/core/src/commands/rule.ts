@@ -1,14 +1,14 @@
 // The rule commands: add a rule, set its field (which resets its operator and value), operator,
 // value and value source.
-import type { ResolvedField } from "../config/resolve-fields";
+import { defaultValueOf, type ResolvedField } from "../config/resolve-fields";
 import { frozen } from "../document/load-query";
 import type { Rule } from "../document/query-types";
 import type { JsonValue } from "../schema/json-schema";
 import { id, index, json, obj, oneOf } from "../schema/schema-builders";
-import { insert, replace, withFields } from "../state/store";
-import { defineCommand, fail, type ModelCore, nodeResult, ok } from "./define";
+import { freeze, insert, replace, withFields } from "../state/store";
+import { defineCommand, fail, type ModelCore, ok } from "./define";
 import { editable, isFailure, newId, refuse } from "./rules";
-import { startValue, valueProblem } from "./values";
+import { valueProblem } from "./values";
 
 /** The configured field a name gives, or its refusal. */
 const fieldOf = (core: ModelCore, name: string) =>
@@ -32,10 +32,7 @@ const badOperator = (
 ) =>
     field.operators.includes(operator)
         ? badValue(core, operator, value)
-        : refuse(
-              `"${operator}" is not an operator of "${field.config.name}"`,
-              "/operator",
-          );
+        : refuse(`"${operator}" is not an operator of the field`, "/operator");
 
 /** Replaces a rule with some fields changed. */
 function edit(
@@ -66,9 +63,8 @@ export const ruleAdd = defineCommand({
             operator: id(),
             value: json(),
         },
-        ["groupId"],
+        ["index", "id", "field", "operator", "value"],
     ),
-    resultSchema: nodeResult,
     reduce(payload, core) {
         const group = editable(core, payload.groupId, "group");
         const field = fieldOf(
@@ -78,7 +74,8 @@ export const ruleAdd = defineCommand({
         if (isFailure(group)) return group;
         if (isFailure(field)) return field;
         const operator = payload.operator ?? field.operators[0] ?? "";
-        const value = payload.value ?? startValue(core, field, operator);
+        const value =
+            payload.value ?? defaultValueOf(core.config, field, operator);
         const ruleId = newId(core, payload.id);
         const refused = badOperator(core, field, operator, value);
         if (refused) return refused;
@@ -87,7 +84,7 @@ export const ruleAdd = defineCommand({
             core.store,
             group.id,
             payload.index,
-            Object.freeze({
+            freeze({
                 type: "rule",
                 id: ruleId,
                 field: field.config.name,
@@ -101,8 +98,7 @@ export const ruleAdd = defineCommand({
 
 export const ruleSetField = defineCommand({
     name: "rule.set-field",
-    payloadSchema: obj({ ruleId: id(), field: id() }, ["ruleId", "field"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ ruleId: id(), field: id() }),
     reduce(payload, core) {
         const rule = editable(core, payload.ruleId, "rule");
         const field = fieldOf(core, payload.field);
@@ -112,7 +108,7 @@ export const ruleSetField = defineCommand({
         return edit(core, rule, {
             field: field.config.name,
             operator,
-            value: startValue(core, field, operator),
+            value: defaultValueOf(core.config, field, operator),
             valueSource: undefined,
         });
     },
@@ -120,18 +116,14 @@ export const ruleSetField = defineCommand({
 
 export const ruleSetOperator = defineCommand({
     name: "rule.set-operator",
-    payloadSchema: obj({ ruleId: id(), operator: id() }, [
-        "ruleId",
-        "operator",
-    ]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ ruleId: id(), operator: id() }),
     reduce(payload, core) {
         const found = ruleAndField(core, payload.ruleId);
         if (isFailure(found)) return found;
         const { rule, field } = found;
         const { operator } = payload;
         const value = valueProblem(core, operator, rule.value)
-            ? startValue(core, field, operator, rule.valueSource)
+            ? defaultValueOf(core.config, field, operator, rule.valueSource)
             : rule.value;
         return (
             badOperator(core, field, operator, value) ??
@@ -142,8 +134,7 @@ export const ruleSetOperator = defineCommand({
 
 export const ruleSetValue = defineCommand({
     name: "rule.set-value",
-    payloadSchema: obj({ ruleId: id(), value: json() }, ["ruleId", "value"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ ruleId: id(), value: json() }),
     reduce(payload, core) {
         const rule = editable(core, payload.ruleId, "rule");
         if (isFailure(rule)) return rule;
@@ -156,11 +147,7 @@ export const ruleSetValue = defineCommand({
 
 export const ruleSetValueSource = defineCommand({
     name: "rule.set-value-source",
-    payloadSchema: obj({ ruleId: id(), valueSource: oneOf("value", "field") }, [
-        "ruleId",
-        "valueSource",
-    ]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ ruleId: id(), valueSource: oneOf("value", "field") }),
     reduce(payload, core) {
         const found = ruleAndField(core, payload.ruleId);
         if (isFailure(found)) return found;
@@ -169,7 +156,12 @@ export const ruleSetValueSource = defineCommand({
         return field.valueSources.includes(source)
             ? edit(core, rule, {
                   valueSource: source === "value" ? undefined : source,
-                  value: startValue(core, field, rule.operator, source),
+                  value: defaultValueOf(
+                      core.config,
+                      field,
+                      rule.operator,
+                      source,
+                  ),
               })
             : refuse(
                   `"${rule.field}" takes no ${source} source`,

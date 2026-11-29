@@ -30,22 +30,24 @@ export const arr = <const I extends JsonSchema>(items: I) =>
 /** Any JSON value. */
 export const json = () => ({}) as const;
 
-/** An object with these properties (the `required` ones listed), and no other. */
+/** An object with these properties, every one required but the `optional` ones, and no other. */
 export const obj = <
     const P extends { readonly [name: string]: JsonSchema },
-    const R extends readonly (keyof P & string)[] = [],
+    const O extends readonly (keyof P & string)[] = [],
 >(
     properties: P,
-    required?: R,
+    optional?: O,
 ) =>
     ({
         type: "object",
         properties,
-        required: required ?? [],
+        required: Object.keys(properties).filter(
+            (name) => !optional?.includes(name),
+        ),
         additionalProperties: false,
-    }) as {
+    }) as unknown as {
         readonly type: "object";
         readonly properties: P;
-        readonly required: R;
+        readonly required: readonly Exclude<keyof P & string, O[number]>[];
         readonly additionalProperties: false;
     };

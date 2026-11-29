@@ -284,7 +284,7 @@ describe("events", () => {
         model.run("node.remove", { nodeId: "r1" });
         expect(inner).toEqual({
             ok: false,
-            error: { code: "refused", message: "a command is already running" },
+            error: { code: "refused", message: "a command is running" },
         });
     });
 });

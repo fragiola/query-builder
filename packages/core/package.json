@@ -42,6 +42,12 @@
             "import": "./dist/command-descriptions.js",
             "default": "./dist/command-descriptions.js"
         },
+        "./drag-and-drop": {
+            "@fragiola/source": "./src/features/drag-and-drop/index.ts",
+            "types": "./dist/drag-and-drop.d.ts",
+            "import": "./dist/drag-and-drop.js",
+            "default": "./dist/drag-and-drop.js"
+        },
         "./package.json": "./package.json"
     },
     "files": [
@@ -61,6 +67,11 @@
                 "types": "./dist/command-descriptions.d.ts",
                 "import": "./dist/command-descriptions.js",
                 "default": "./dist/command-descriptions.js"
+            },
+            "./drag-and-drop": {
+                "types": "./dist/drag-and-drop.d.ts",
+                "import": "./dist/drag-and-drop.js",
+                "default": "./dist/drag-and-drop.js"
             },
             "./package.json": "./package.json"
         }

@@ -2,7 +2,7 @@
 // Each reads the live store, so a middleware's `ctx.get` inside a batch sees what the batch did so
 // far. What a read builds is memoised by the identity of what it reads.
 import type { CommandDefinition, ModelCore } from "../commands/define";
-import { isDisabled } from "../commands/rules";
+import { flagged } from "../commands/rules";
 import type {
     Arity,
     FieldOption,
@@ -17,9 +17,15 @@ import type {
     Rule,
     ValueSource,
 } from "../document/query-types";
+import {
+    type PartAttributes,
+    type PartName,
+    partAttributes,
+    pathOf,
+} from "../parts/part-attributes";
 import type { JsonSchema, JsonValue } from "../schema/json-schema";
 import { type NodeValidation, validateNode } from "../validation/validate-node";
-import { ancestorIds, childIdsOf } from "./store";
+import { childIdsOf, freeze } from "./store";
 
 /** A command as `get("commands")` lists it: its name and the JSON Schemas of its payload and result. */
 export interface CommandSchemas {
@@ -33,27 +39,21 @@ export interface RuleControls<T extends QueryBuilderTypes = QueryBuilderTypes> {
     /** the rule or an ancestor is disabled: every control is */
     readonly disabled: boolean;
     readonly invalid: boolean;
-    readonly field: {
-        readonly value: T["field"];
-        readonly options: readonly T["field"][];
-    };
-    readonly operator: {
-        readonly value: T["operator"];
-        readonly options: readonly T["operator"][];
-    };
-    readonly valueSource: {
-        readonly value: ValueSource;
-        readonly options: readonly ValueSource[];
-    };
-    readonly value: {
-        readonly value: JsonValue;
-        /** the control the datatype calls for (`none` for a null check) */
-        readonly editor: ValueEditor;
-        /** how many values: 1, 2 for between, n for in, 0 for a null check */
-        readonly arity: Arity;
-        /** a select's options, or the fields a `field` value source may name */
-        readonly options: readonly (FieldOption | FieldOptionGroup)[];
-    };
+    readonly field: T["field"];
+    /** the field control's options: every configured field */
+    readonly fields: readonly T["field"][];
+    readonly operator: T["operator"];
+    /** the operator control's options: the field's operators */
+    readonly operators: readonly T["operator"][];
+    readonly valueSource: ValueSource;
+    readonly valueSources: readonly ValueSource[];
+    readonly value: JsonValue;
+    /** the value control the datatype calls for (`none` for a null check) */
+    readonly editor: ValueEditor;
+    /** how many values: 1, 2 for between, n for in, 0 for a null check */
+    readonly arity: Arity;
+    /** the value control's options: a select's, or the fields a `field` value source may name */
+    readonly options: readonly (FieldOption | FieldOptionGroup)[];
 }
 
 /** The `get` keys: each one's payload and result. */
@@ -91,6 +91,11 @@ export interface GetMap<T extends QueryBuilderTypes = QueryBuilderTypes> {
         result: NodeValidation | undefined;
     };
     commands: { payload: undefined; result: readonly CommandSchemas[] };
+    /** a part's attributes (D9): spread them on the part's element */
+    "part-attributes-by": {
+        payload: { part: PartName; nodeId?: string };
+        result: PartAttributes;
+    };
     combinators: { payload: undefined; result: readonly T["combinator"][] };
 }
 
@@ -108,24 +113,6 @@ export interface IsMap {
 export interface Caches {
     readonly validation: WeakMap<QueryNode, NodeValidation>;
     readonly controls: WeakMap<Rule, RuleControls>;
-    readonly byRoot: WeakMap<Group, Record<string, unknown>>;
-}
-
-/** A value memoised per root (a whole-query read). */
-function perRoot<V>(
-    core: ModelCore,
-    caches: Caches,
-    key: string,
-    make: () => V,
-): V {
-    const { root } = core.store;
-    let entry = caches.byRoot.get(root);
-    if (!entry) {
-        entry = {};
-        caches.byRoot.set(root, entry);
-    }
-    if (!(key in entry)) entry[key] = make();
-    return entry[key] as V;
 }
 
 /** A rule's controls, the same object while the rule, its lock and its validation are. */
@@ -134,7 +121,7 @@ function ruleControls(
     caches: Caches,
     rule: Rule,
 ): RuleControls {
-    const disabled = isDisabled(core, rule.id);
+    const disabled = flagged(core, rule.id, "disabled");
     const invalid = !validateNode(core, rule, caches.validation).valid;
     const cached = caches.controls.get(rule);
     if (cached?.disabled === disabled && cached.invalid === invalid) {
@@ -144,26 +131,23 @@ function ruleControls(
     const source = rule.valueSource ?? "value";
     const byField = source === "field";
     const arity = arityOf(core.config, rule.operator);
-    const controls: RuleControls = Object.freeze({
+    const controls: RuleControls = freeze({
         disabled,
         invalid,
-        field: { value: rule.field, options: core.config.fieldNames },
-        operator: { value: rule.operator, options: field?.operators ?? [] },
-        valueSource: {
-            value: source,
-            options: field?.valueSources ?? [source],
-        },
-        value: {
-            value: rule.value,
-            editor: editorOf(
-                byField ? "select" : (field?.datatype ?? "text"),
-                arity,
-            ),
+        field: rule.field,
+        fields: core.config.fieldNames,
+        operator: rule.operator,
+        operators: field?.operators ?? [],
+        valueSource: source,
+        valueSources: field?.valueSources ?? [source],
+        value: rule.value,
+        editor: editorOf(
+            byField ? "select" : (field?.datatype ?? "text"),
             arity,
-            options:
-                (byField ? field?.comparableFields : field?.config.values) ??
-                [],
-        },
+        ),
+        arity,
+        options:
+            (byField ? field?.comparableFields : field?.config.values) ?? [],
     });
     caches.controls.set(rule, controls);
     return controls;
@@ -182,33 +166,18 @@ export function getters(
     const { store } = core;
     const node = (id: string) => store.nodes.get(id);
     const commands = catalogue.map(({ name, payloadSchema, resultSchema }) =>
-        Object.freeze({ name, payloadSchema, resultSchema }),
+        freeze({ name, payloadSchema, resultSchema }),
     );
     return {
-        "query-json": () =>
-            perRoot(core, caches, "json", () =>
-                Object.freeze({ version: 1 as const, query: store.root }),
-            ),
+        "query-json": () => freeze({ version: 1 as const, query: store.root }),
         query: () => store.root,
         "node-by": ({ id }) => node(id),
         "node-parent-by": ({ nodeId }) =>
             node(store.parents.get(nodeId) ?? "") as Group | undefined,
-        "node-path-by": ({ nodeId }) => {
-            if (!store.nodes.has(nodeId)) return undefined;
-            const path: number[] = [];
-            for (
-                let id = nodeId, parent = store.parents.get(id);
-                parent !== undefined;
-                id = parent, parent = store.parents.get(id)
-            ) {
-                path.unshift(
-                    (node(parent) as Group).rules.indexOf(
-                        node(id) as QueryNode,
-                    ),
-                );
-            }
-            return path;
-        },
+        "node-path-by": ({ nodeId }) =>
+            store.nodes.has(nodeId)
+                ? pathOf(core, nodeId).split("/").filter(Boolean).map(Number)
+                : undefined,
         "group-children-ids-by": ({ groupId }) => {
             const group = node(groupId);
             return group?.type === "group" ? childIdsOf(group) : [];
@@ -220,19 +189,20 @@ export function getters(
                 : undefined;
         },
         validation: () =>
-            perRoot(core, caches, "validation", () => {
-                const all: Record<string, NodeValidation> = {};
-                for (const [id, each] of store.nodes) {
-                    all[id] = validateNode(core, each, caches.validation);
-                }
-                return Object.freeze(all);
-            }),
+            Object.fromEntries(
+                [...store.nodes].map(([id, each]) => [
+                    id,
+                    validateNode(core, each, caches.validation),
+                ]),
+            ),
         "validation-by": ({ nodeId }) => {
             const found = node(nodeId);
             return found && validateNode(core, found, caches.validation);
         },
         commands: () => commands,
         combinators: () => core.config.combinators,
+        "part-attributes-by": ({ part, nodeId }) =>
+            partAttributes(core, caches, part, nodeId),
     };
 }
 
@@ -243,16 +213,11 @@ export function questions(
 ): { readonly [K in keyof IsMap]: (payload: IsMap[K]) => boolean } {
     const { store } = core;
     return {
-        "node-disabled": ({ nodeId }) => isDisabled(core, nodeId),
-        "node-muted": ({ nodeId }) =>
-            [nodeId, ...ancestorIds(store, nodeId)].some(
-                (id) => store.nodes.get(id)?.muted,
-            ),
+        "node-disabled": ({ nodeId }) => flagged(core, nodeId, "disabled"),
+        "node-muted": ({ nodeId }) => flagged(core, nodeId, "muted"),
         "query-valid": () =>
-            perRoot(core, caches, "valid", () =>
-                [...store.nodes.values()].every(
-                    (each) => validateNode(core, each, caches.validation).valid,
-                ),
+            [...store.nodes.values()].every(
+                (each) => validateNode(core, each, caches.validation).valid,
             ),
     };
 }

@@ -6,6 +6,7 @@ export default defineConfig({
     entry: {
         index: "src/index.ts",
         "command-descriptions": "src/command-descriptions/index.ts",
+        "drag-and-drop": "src/features/drag-and-drop/index.ts",
     },
     format: "esm",
     platform: "browser",

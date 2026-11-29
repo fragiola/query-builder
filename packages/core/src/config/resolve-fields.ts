@@ -93,36 +93,36 @@ export function arityOf(config: ResolvedConfig, operator: string): Arity {
     return config.arities.get(operator) ?? builtInArity(operator);
 }
 
-/** The single value a new rule on the field starts with. */
-function singleDefault(field: ResolvedField): JsonValue {
-    const { config, datatype } = field;
-    if (config.defaultValue !== undefined) return config.defaultValue;
-    switch (datatype) {
-        case "number":
-            return 0;
-        case "boolean":
-            return false;
-        case "select":
-            return optionsOf(config.values)[0]?.value ?? "";
-        default:
-            return "";
-    }
-}
-
 /**
- * The value a rule starts with for a field and an operator: none for a null check, two bounds for
- * `between`, an empty list for `in`, else the field's default (or its datatype's).
+ * The value a rule starts with for a field, an operator and a value source: none for a null check,
+ * an empty list for `in`, two bounds for `between`, else the field's default (or its datatype's:
+ * `0`, `false`, a select's first option, `""`), or for a `field` source its first comparable field.
  */
 export function defaultValueOf(
     config: ResolvedConfig,
     field: ResolvedField,
     operator: string,
+    source?: ValueSource,
 ): JsonValue {
     const arity = arityOf(config, operator);
-    if (arity === 0) return null;
-    if (arity === "n") return [];
-    const value = singleDefault(field);
-    return arity === 2 ? [value, value] : value;
+    const { defaultValue, values } = field.config;
+    const value =
+        source === "field"
+            ? (field.comparableFields[0]?.value ?? "")
+            : defaultValue !== undefined
+              ? defaultValue
+              : field.datatype === "select"
+                ? (optionsOf(values)[0]?.value ?? "")
+                : (({ number: 0, boolean: false } as Record<string, JsonValue>)[
+                      field.datatype
+                  ] ?? "");
+    return arity === 0
+        ? null
+        : arity === "n"
+          ? []
+          : arity === 2
+            ? [value, value]
+            : value;
 }
 
 /** The control an app renders for a value of a datatype under an operator's arity. */

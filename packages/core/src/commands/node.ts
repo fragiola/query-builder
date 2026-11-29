@@ -4,12 +4,13 @@ import { bool, id, index, obj, oneOf } from "../schema/schema-builders";
 import {
     ancestorIds,
     detach,
+    freeze,
     insert,
     replace,
     withFields,
 } from "../state/store";
 import type { Placement } from "./command-types";
-import { defineCommand, type ModelCore, nodeResult, ok } from "./define";
+import { defineCommand, type ModelCore, ok } from "./define";
 import {
     editable,
     type Failure,
@@ -21,8 +22,7 @@ import {
     unplaceable,
 } from "./rules";
 
-const placement = () =>
-    obj({ groupId: id(), index: index() }, ["groupId", "index"]);
+const placement = () => obj({ groupId: id(), index: index() });
 
 /** A node that may be edited, with its parent: the root group, which has none, is refused. */
 function child(
@@ -60,14 +60,13 @@ const copyOf = (core: ModelCore, node: QueryNode): QueryNode =>
     withFields(node, {
         id: core.createId(),
         ...(node.type === "group" && {
-            rules: Object.freeze(node.rules.map((each) => copyOf(core, each))),
+            rules: freeze(node.rules.map((each) => copyOf(core, each))),
         }),
     });
 
 export const nodeRemove = defineCommand({
     name: "node.remove",
-    payloadSchema: obj({ nodeId: id() }, ["nodeId"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ nodeId: id() }),
     reduce({ nodeId }, core) {
         const found = child(core, nodeId);
         if (isFailure(found)) return found;
@@ -78,8 +77,7 @@ export const nodeRemove = defineCommand({
 
 export const nodeMove = defineCommand({
     name: "node.move",
-    payloadSchema: obj({ nodeId: id(), to: placement() }, ["nodeId", "to"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ nodeId: id(), to: placement() }),
     reduce({ nodeId, to }, core) {
         const found = child(core, nodeId);
         return isFailure(found) ? found : moveTo(core, found.node, to);
@@ -88,8 +86,7 @@ export const nodeMove = defineCommand({
 
 export const nodeClone = defineCommand({
     name: "node.clone",
-    payloadSchema: obj({ nodeId: id(), to: placement() }, ["nodeId"]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ nodeId: id(), to: placement() }, ["to"]),
     reduce({ nodeId, to }, core) {
         const found = child(core, nodeId);
         if (isFailure(found)) return found;
@@ -109,20 +106,20 @@ export const nodeClone = defineCommand({
 export const nodeGroup = defineCommand({
     name: "node.group",
     payloadSchema: obj({ nodeId: id(), id: id(), combinator: id() }, [
-        "nodeId",
+        "id",
+        "combinator",
     ]),
-    resultSchema: nodeResult,
     reduce(payload, core) {
         const found = child(core, payload.nodeId);
         if (isFailure(found)) return found;
         const { node, parent } = found;
         const groupId = newId(core, payload.id);
         if (isFailure(groupId)) return groupId;
-        const group: Group = Object.freeze({
+        const group: Group = freeze({
             type: "group",
             id: groupId,
             combinator: payload.combinator ?? parent.combinator,
-            rules: Object.freeze([node]),
+            rules: freeze([node]),
         });
         const refused =
             unplaceable(core, group, parent.id) ??
@@ -137,11 +134,7 @@ export const nodeGroup = defineCommand({
 
 export const nodeShift = defineCommand({
     name: "node.shift",
-    payloadSchema: obj({ nodeId: id(), direction: oneOf("up", "down") }, [
-        "nodeId",
-        "direction",
-    ]),
-    resultSchema: nodeResult,
+    payloadSchema: obj({ nodeId: id(), direction: oneOf("up", "down") }),
     reduce({ nodeId, direction }, core) {
         const found = child(core, nodeId);
         if (isFailure(found)) return found;
@@ -168,13 +161,9 @@ function flagCommand<
 >(name: C, flag: F) {
     return defineCommand({
         name,
-        payloadSchema: obj(
-            { nodeId: id(), [flag]: bool() } as {
-                readonly nodeId: ReturnType<typeof id>;
-            } & { readonly [K in F]: ReturnType<typeof bool> },
-            ["nodeId", flag] as ["nodeId", F],
-        ),
-        resultSchema: nodeResult,
+        payloadSchema: obj({ nodeId: id(), [flag]: bool() } as {
+            readonly nodeId: ReturnType<typeof id>;
+        } & { readonly [K in F]: ReturnType<typeof bool> }),
         reduce(payload, core) {
             const node = editable(
                 core,

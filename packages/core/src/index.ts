@@ -36,6 +36,25 @@ export type {
     ValueSource,
 } from "./document/query-types";
 export { validateQuery } from "./document/validate-query";
+export type {
+    Announcement,
+    EngineGetMap,
+    EngineIsMap,
+    EngineRunMap,
+} from "./engine/engine-types";
+export {
+    createQueryBuilderEngine,
+    type FeatureGetOf,
+    type FeatureRunOf,
+    type QueryBuilderEngine,
+    type QueryBuilderEngineOptions,
+} from "./engine/query-builder-engine";
+export type {
+    AnyFeature,
+    EngineKit,
+    Feature,
+    FeatureParts,
+} from "./features/feature-types";
 export {
     type CommandEvent,
     createQueryBuilderModel,
@@ -45,6 +64,7 @@ export {
     type RunOptions,
     veto,
 } from "./model/query-builder-model";
+export type { PartAttributes, PartName } from "./parts/part-attributes";
 export type {
     JsonSchema,
     JsonValue,

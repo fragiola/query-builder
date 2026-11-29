@@ -41,7 +41,7 @@ export function fixtures() {
     model.get("query").combinator satisfies "and" | "or";
     model.get("query-json").version satisfies 1;
     model.get("node-by", { id: "a" })?.id satisfies string | undefined;
-    model.get("rule-controls-by", { ruleId: "a" })?.field.value satisfies
+    model.get("rule-controls-by", { ruleId: "a" })?.field satisfies
         | "name"
         | "age"
         | undefined;

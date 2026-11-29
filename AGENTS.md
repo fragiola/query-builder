@@ -164,6 +164,36 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   its group (before or after it); the root's ends refuse. `maxLevels` counts the root as level 1.
 - **Ids** (Issue #2): the default `createId` is a counter (`n1`, `n2`, …) that skips the query's
   ids; ids missing at load come from it, a taken id is refused (`/id`).
+- **The engine** (Issue #3): `createQueryBuilderEngine(model, { features })` exposes `run`, `can`,
+  `check`, `get`, `is`, `subscribe` (the announcements) and `adapter` (`attach(root)` returns the
+  detach, `flush()` after a render focuses a node waiting for its handle, `subscribe` for view
+  changes). Its keys: `run("focus", { nodeId })`, `get("active-node-id")` (the structure's tab
+  stop), `get("part-attributes-by", { part, nodeId })` (the model's record plus `tabindex` on the
+  handles and the features' state). It reaches the DOM through the attached root only (handles are
+  found by `data-node-id`, timers and frames through its `defaultView`).
+- **Parts and roles** (Issue #3, D8, D9): `root`, `group` (`role="group"`), `rules` (`role="list"`),
+  `item` (`role="listitem"`, wrapping each child, rule or group), `rule`, `handle`, the controls
+  `combinator`, `not`, `field`, `operator`, `value-source`, `value`, and `drop-indicator`. Every
+  part of a node carries `data-node-id`; `group` and `rule` carry `data-query-builder-path` (`/` for
+  the root, `/0/2`), `data-muted`, `data-invalid`, `data-not`; every part but `rules` and `item`
+  carries `data-disabled`. With `dragAndDrop()`: `data-dragging` on the dragged node's parts and
+  `data-drop-target` on the `rules` of the group a drop would land in.
+- **Keyboard move is drag and drop's** (Issue #3; Tree's `keyboard-drag` precedent): Space, the
+  arrows, Enter and Escape on a handle move a node only with `dragAndDrop()` installed, so the root
+  pays nothing for it (the root's budget). Without the feature, apps move nodes with `node.shift` or
+  `node.move` from their own buttons. Up/Down go through every place the node may take (each
+  group's gaps in document order, places `model.can` refuses skipped).
+- **Drop targets** (Issue #3): under the pointer, the innermost node: a rule's upper half is before
+  it, its lower half after; a group's head (above its first child) is inside it but for its top
+  quarter (before it), and below its children is after it; the root is always inside. A target is
+  shown only when `model.can` accepts its command (`node.move`, or `node.clone` with the
+  `copyKey` modifier). The hover changes nothing in the model: no transient commits, one command at
+  the drop (the Issue's "transient steps" are not needed, since no preview lives in the model).
+- **Dry runs never ask the app for an id** (Issue #3): during `can`/`check` (and so a drag's hover)
+  `createId` gives a placeholder, so an app's id source is never consumed by a question.
+- **A feature entry shares no chunk with the root** (Issue #3): a runtime import of a root module
+  from a subpath makes tsdown split a shared chunk, measured at ~150 B more for the root (chunk
+  imports and exports). `dragAndDrop()` builds its own results and imports only types.
 - **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
   its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
   framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.

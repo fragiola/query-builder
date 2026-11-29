@@ -2,6 +2,7 @@
 // verbs, a command bus with middleware and events. Only `run` changes the state; a command never
 // throws on bad input, and a failed one (a batch's later command, a dry run) leaves nothing behind.
 
+import { envelopeSchema } from "../commands/batch";
 import { CATALOGUE } from "../commands/catalogue";
 import type {
     CommandEnvelope,
@@ -21,7 +22,7 @@ import type {
     QueryBuilderTypes,
     QueryDocumentJson,
 } from "../document/query-types";
-import { id, json, obj } from "../schema/schema-builders";
+import type { JsonSchema } from "../schema/json-schema";
 import { validateSchema } from "../schema/validate-schema";
 import {
     type Caches,
@@ -31,6 +32,7 @@ import {
     questions,
 } from "../state/queries";
 import type { Store } from "../state/store";
+import { freeze } from "../state/store";
 
 /** The options of `run`: a step of a continuous gesture, free data for middleware and listeners. */
 export interface RunOptions {
@@ -111,7 +113,30 @@ export interface QueryBuilderModel<
 /** A middleware's refusal. */
 export const veto = (message: string) => fail("vetoed", message);
 
-const envelopeSchema = obj({ command: id(), payload: json() }, ["command"]);
+/** The `invalid_payload` failure of a value against its schema, if it does not fit. */
+function invalid(value: unknown, schema: JsonSchema, path = "") {
+    const issues = validateSchema(value, schema, path);
+    const [first] = issues;
+    return (
+        first &&
+        fail(
+            "invalid_payload",
+            `${first.path || "the payload"} ${first.message}`,
+            first.path,
+            issues,
+        )
+    );
+}
+
+/** Adds to a set, returning the removal (`use`, `subscribe`). */
+const adder =
+    <V>(set: Set<V>) =>
+    (value: V) => {
+        set.add(value);
+        return () => {
+            set.delete(value);
+        };
+    };
 
 /**
  * Loads a document (D1) with the app's configuration (D2): throws a `QueryBuilderValidationError`
@@ -142,24 +167,22 @@ export function createQueryBuilderModel<
     });
     live = store;
     if (issues.length > 0) throw new QueryBuilderValidationError(issues);
-    const middleware: Middleware[] = [];
+    const middleware = new Set<Middleware>();
     const listeners = new Set<(event: CommandEvent) => void>();
-    const commands = new Map(
-        CATALOGUE.map((command) => [command.name as string, command]),
-    );
     let flags = { meta: undefined as unknown, transient: false, dryRun: false };
     let running = false;
+    let dry = 0;
     const core: ModelCore = {
         store,
         config,
         options: opts,
-        createId,
+        // a dry run (`can`, `check`, a drag's hover) never asks the app for an id
+        createId: () => (flags.dryRun ? `\u0000${++dry}` : createId()),
         runInner: (command, payload, path) => execute(command, payload, path),
     };
     const caches: Caches = {
         validation: new WeakMap(),
         controls: new WeakMap(),
-        byRoot: new WeakMap(),
     };
     const read = getters(core, caches, CATALOGUE);
     const ask = questions(core, caches);
@@ -170,26 +193,15 @@ export function createQueryBuilderModel<
         payload: unknown,
         path: string,
     ): CommandResult {
-        const definition = commands.get(command);
-        if (!definition)
+        const definition = CATALOGUE.find((each) => each.name === command);
+        if (!definition) {
             return fail(
                 "not_found",
                 `no command "${command}"`,
                 path || undefined,
             );
-        const invalid = (value: unknown) => {
-            const found = validateSchema(value, definition.payloadSchema, path);
-            const [first] = found;
-            return (
-                first &&
-                fail(
-                    "invalid_payload",
-                    `${first.path || "the payload"} ${first.message}`,
-                    first.path,
-                    found,
-                )
-            );
-        };
+        }
+        const chain = [...middleware];
         const context = {
             command,
             payload,
@@ -198,7 +210,7 @@ export function createQueryBuilderModel<
             ...flags,
         } as MiddlewareContext;
         const step = (i: number): CommandResult => {
-            const each = middleware[i];
+            const each = chain[i];
             if (each) {
                 try {
                     return each(context, () => step(i + 1));
@@ -211,11 +223,12 @@ export function createQueryBuilderModel<
                 }
             }
             return (
-                (context.payload !== payload && invalid(context.payload)) ||
+                (context.payload !== payload &&
+                    invalid(context.payload, definition.payloadSchema, path)) ||
                 definition.reduce(context.payload as never, core)
             );
         };
-        return invalid(payload) || step(0);
+        return invalid(payload, definition.payloadSchema, path) || step(0);
     }
 
     function runCommand(
@@ -224,7 +237,7 @@ export function createQueryBuilderModel<
         options: RunOptions | undefined,
         dryRun: boolean,
     ): CommandResult {
-        if (running) return fail("refused", "a command is already running");
+        if (running) return fail("refused", "a command is running");
         running = true;
         const before = store.root;
         const log: (() => void)[] = [];
@@ -267,7 +280,7 @@ export function createQueryBuilderModel<
 
     const check = (command: string, payload: unknown) =>
         runCommand(command, payload, undefined, true);
-    const model = Object.freeze({
+    const model = freeze({
         run: (command: string, payload: unknown, options?: RunOptions) =>
             runCommand(command, payload, options, false),
         can: (command: string, payload: unknown) => check(command, payload).ok,
@@ -276,31 +289,18 @@ export function createQueryBuilderModel<
             (read[key] as (payload: unknown) => unknown)?.(payload),
         is: (key: keyof IsMap, payload?: unknown) =>
             (ask[key] as (payload: unknown) => boolean)?.(payload) ?? false,
-        use(each: Middleware) {
-            middleware.push(each);
-            return () => {
-                const at = middleware.indexOf(each);
-                if (at >= 0) middleware.splice(at, 1);
-            };
-        },
-        subscribe(listener: (event: CommandEvent) => void) {
-            listeners.add(listener);
-            return () => {
-                listeners.delete(listener);
-            };
-        },
+        use: adder(middleware),
+        subscribe: adder(listeners),
         dispatch(envelope: unknown, options?: RunOptions) {
-            const [first, ...rest] = validateSchema(envelope, envelopeSchema);
-            if (first) {
-                return fail(
-                    "invalid_payload",
-                    `${first.path || "the envelope"} ${first.message}`,
-                    first.path,
-                    [first, ...rest],
-                );
-            }
-            const { command, payload } = envelope as CommandEnvelope;
-            return runCommand(command, payload, options, false);
+            return (
+                invalid(envelope, envelopeSchema) ||
+                runCommand(
+                    (envelope as CommandEnvelope).command,
+                    (envelope as CommandEnvelope).payload,
+                    options,
+                    false,
+                )
+            );
         },
     });
     return model as unknown as QueryBuilderModel<T>;

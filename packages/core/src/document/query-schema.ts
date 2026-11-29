@@ -16,7 +16,7 @@ export const ruleSchema = obj(
         valueSource: oneOf("value", "field"),
         ...flags(),
     },
-    ["type", "field", "operator", "value"],
+    ["id", "valueSource", "disabled", "muted"],
 );
 
 /** A group of the document, its rules by reference (`#/$defs/node`). */
@@ -29,16 +29,13 @@ export const groupSchema = obj(
         ...flags(),
         rules: arr({ $ref: "#/$defs/node" }),
     },
-    ["type", "combinator", "rules"],
+    ["id", "not", "disabled", "muted"],
 );
 
 /** The document's JSON Schema (`{ version: 1, query }`). */
 export const querySchema = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    ...obj({ version: oneOf(1), query: { $ref: "#/$defs/group" } }, [
-        "version",
-        "query",
-    ]),
+    ...obj({ version: oneOf(1), query: { $ref: "#/$defs/group" } }),
     $defs: {
         group: groupSchema,
         node: { anyOf: [{ $ref: "#/$defs/group" }, ruleSchema] },

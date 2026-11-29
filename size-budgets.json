@@ -57,8 +57,7 @@
             "name": "core /drag-and-drop",
             "entry": "packages/core/dist/drag-and-drop.js",
             "over": "packages/core/dist/index.js",
-            "maxBytes": 2560,
-            "pending": "Issue #3"
+            "maxBytes": 2560
         },
         {
             "name": "react root",

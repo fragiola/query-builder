@@ -1,10 +1,11 @@
+// From Calendar (fragiola/calendar, examples/angular/vitest.config.ts), same author and licence.
 import { join } from "node:path";
 import angular from "@analogjs/vite-plugin-angular";
 import { defineConfig } from "vitest/config";
 import { examplesTestResolve } from "./vite.shared.ts";
 
 export default defineConfig({
-    // the kit's components compile as in the app (its render tests mount them)
+    // the components compile as in the app
     plugins: [
         angular({ tsconfig: join(import.meta.dirname, "tsconfig.spec.json") }),
     ],
@@ -12,7 +13,7 @@ export default defineConfig({
     ...examplesTestResolve(),
     test: {
         name: "examples-angular",
-        // the contract tests read files; the kit's and the examples' render tests opt into jsdom per file
+        // the contract tests read files
         environment: "node",
         include: ["tests/**/*.test.ts"],
         setupFiles: ["tests/setup.ts"],

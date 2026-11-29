@@ -46,8 +46,8 @@ describe("a spec's examples", () => {
 describe("a complete framework", () => {
     const available = ["basic"];
 
-    it("is React and Vue today: each ships every example", () => {
-        expect(COMPLETE_FRAMEWORKS).toEqual(["react", "vue"]);
+    it("is React, Vue and Angular: each ships every example", () => {
+        expect(COMPLETE_FRAMEWORKS).toEqual(["react", "vue", "angular"]);
     });
 
     it("fails a spec whose example it lacks, instead of skipping it", () => {
@@ -55,8 +55,8 @@ describe("a complete framework", () => {
             /react has no keyboard example, but every react example is required/,
         );
         expect(skipOrFail("react", available, ["basic"])).toBeUndefined();
-        expect(skipOrFail("angular", available, ["keyboard"])).toBe(
-            "angular has no keyboard example",
+        expect(() => skipOrFail("angular", available, ["keyboard"])).toThrow(
+            /angular has no keyboard example, but every angular example is required/,
         );
     });
 });

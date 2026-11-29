@@ -62,6 +62,11 @@ const KIT: [vue: string, react: string, classes: string[]][] = [
     ],
     ["atoms/fields.ts", "atoms/fields/input.tsx", ["field.control()"]],
     [
+        "atoms/fields.ts",
+        "atoms/fields/textarea.tsx",
+        ["field.control()", "min-h-control"],
+    ],
+    [
         "atoms/badge.ts",
         "atoms/badge/index.tsx",
         [

@@ -38,6 +38,18 @@ with the depth of a nested group read from the groups around it.
 
 </Framework>
 
+<Framework name="angular">
+
+```html
+<div queryBuilderGroup aria-label="Members filter">
+    <div queryBuilderRules>
+        <div *queryBuilderChild="let child" [queryBuilderItem]="child"><rule-row [nodeId]="child.id" /></div>
+    </div>
+</div>
+```
+
+</Framework>
+
 ## One tab stop for the structure
 
 Every rule and group may have a `QueryBuilder.Handle`, a `button`. The engine keeps a **roving
@@ -87,8 +99,34 @@ const { state } = useRuleField();
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="rule-handle.ts"
+@Component({
+    selector: "rule-handle",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, LucideGripVertical],
+    template: `
+        <button queryBuilderHandle [attr.aria-label]="'Rule: ' + label()" aria-describedby="query-help">
+            <svg lucideGripVertical aria-hidden="true"></svg>
+        </button>
+    `,
+})
+export class RuleHandle {
+    private readonly field = injectRuleField();
+    protected readonly label = computed(() => fieldLabel(this.field.state().field));
+}
+```
+
+Zoneless, the root renders what a key changed before the next task (one render per root and
+task, as Vue flushes its own): right after an arrow, the new handle already holds the focus and
+`tabindex="0"`, for a screen reader or a test reading the page.
+
+</Framework>
+
 A handle's state has `tabStop`, for a style that marks the active node. Your code can move the
-focus too: `engine.run("focus", { nodeId })`, with the engine from `useQueryBuilder()`, and
+focus too: `engine.run("focus", { nodeId })`, with the engine from `useQueryBuilder()`
+(`injectQueryBuilder().engine()` in Angular), and
 `engine.get("active-node-id")` says which node holds the tab stop.
 
 ## Move a node from the keyboard
@@ -136,6 +174,24 @@ const FEATURES = [dragAndDrop()];
 
 </Framework>
 
+<Framework name="angular">
+
+```ts
+import { dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+
+@Component({
+    selector: "members-filter",
+    imports: [QUERY_BUILDER, GroupBlock],
+    template: `<div [queryBuilderRoot]="model" [features]="features"><group-block /></div>`,
+})
+export class MembersFilter {
+    protected readonly model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+    protected readonly features = [dragAndDrop()];
+}
+```
+
+</Framework>
+
 ## Focus after an edit
 
 When the focus is in the query builder, the engine puts it where a keyboard user expects it:
@@ -151,7 +207,7 @@ focus. Give your nodes handles for this: the engine focuses handles, never your 
 ## Word the announcements
 
 Every structural change is announced as data, whoever ran it: `onAnnounce` on the root
-(`@announce` in Vue) receives
+(`@announce` in Vue, `(announce)` in Angular) receives
 `{ kind, nodeId, to? }`. `kind` is a structural command's name (`rule.add`, `group.add`,
 `node.clone`, `node.group`, `group.ungroup`, `node.remove`, `node.move`, `node.shift`) or a
 move's step (`grab`, `drag-over`, `drop`, `cancel`), and `to` is where a move would land (`null`
@@ -244,6 +300,63 @@ function announce(announcement: Announcement) {
         <p role="status">{{ message }}</p>
     </QueryBuilder.Root>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="announced-filter.ts"
+import { ChangeDetectionStrategy, Component, signal } from "@angular/core";
+import {
+    type Announcement,
+    createQueryBuilderModel,
+    QUERY_BUILDER,
+} from "@fragiola/query-builder-angular";
+import { FIELDS } from "./fields";
+import { GroupBlock } from "./group-block";
+import { QUERY } from "./query";
+
+@Component({
+    selector: "announced-filter",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, GroupBlock],
+    template: `
+        <div [queryBuilderRoot]="model" (announce)="announce($event)">
+            <group-block />
+            <p role="status">{{ message() }}</p>
+        </div>
+    `,
+})
+export class AnnouncedFilter {
+    protected readonly model = createQueryBuilderModel(QUERY, { fields: FIELDS });
+    protected readonly message = signal("");
+
+    protected announce(announcement: Announcement) {
+        switch (announcement.kind) {
+            case "rule.add":
+                this.message.set("Rule added.");
+                break;
+            case "node.remove":
+                this.message.set("Removed.");
+                break;
+            case "grab":
+                this.message.set("Grabbed. Arrows move it, Enter drops it, Escape cancels.");
+                break;
+            case "drag-over":
+                this.message.set(
+                    announcement.to ? `Position ${announcement.to.index + 1}.` : "No place to drop here.",
+                );
+                break;
+            case "drop":
+                this.message.set("Moved.");
+                break;
+            case "cancel":
+                this.message.set("Move cancelled.");
+                break;
+        }
+    }
+}
 ```
 
 </Framework>

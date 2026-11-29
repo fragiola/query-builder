@@ -5,8 +5,9 @@ description: A rule's field, operator, value and value source, and a group's com
 
 The package renders no input, select or button for a value: how an element holds one (a number
 input, two inputs for a `between`, a multiselect, a combobox with search) is your app's. Instead,
-each control is a **part hook** on your element (a composable, in Vue). It gives what the control shows, the attributes
-to spread on it, and a function that runs its command.
+each control is a **part hook** on your element (a composable, in Vue; in Angular a control
+directive on the element, or an injection function in a component). It gives what the control
+shows, the attributes to spread on it, and a function that runs its command.
 
 ## The part hooks
 
@@ -21,13 +22,19 @@ to spread on it, and a function that runs its command.
 Each returns `{ state, props, set }`. The id defaults to the enclosing `QueryBuilder.Rule` (or
 `QueryBuilder.Group`), so a control inside a rule needs no prop. In Vue the id is a value, a ref
 or a getter (`useRuleValue(() => props.ruleId)`), and `state` and `props` are computed refs: the
-template unwraps them, a script reads `state.value`. Call a composable in `setup`.
+template unwraps them, a script reads `state.value`. Call a composable in `setup`. In Angular each
+hook is an injection function of the same shape (`injectRuleField`, `injectRuleOperator`,
+`injectRuleValue`, `injectRuleValueSource`, `injectGroupCombinator`), its id a value or a getter,
+`state` and `props` signals; the rule's four controls are also directives on your element
+(`[queryBuilderField]`, `[queryBuilderOperator]`, `[queryBuilderValue]`,
+`[queryBuilderValueSource]`), which keep `props` on it and give `state()` and `set()` through
+`exportAs`.
 
 - **`state`** is what the control shows: the current value and the options to offer, plus
   `disabled` (the rule or a group above it is locked).
 - **`props`** are the part attributes (`data-query-builder-part`, `data-node-id`,
   `data-disabled`) and `disabled`; the value's add `aria-invalid`. Spread them on your element
-  (`v-bind="props"` in Vue).
+  (`v-bind="props"` in Vue; in Angular the control directive writes them).
   They carry no `value` and no `onChange`: you bind those, in your element's own terms.
 - **`set(value)`** runs the command. It is stable for the node, and a refused command (a locked
   rule) changes nothing.
@@ -74,6 +81,39 @@ const { state, props, set } = useRuleOperator();
         <option v-for="operator in state.operators" :key="operator" :value="operator">{{ OPERATOR_LABELS[operator] ?? operator }}</option>
     </select>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular a control is a directive on your element: `[queryBuilderOperator]` keeps the part's
+attributes and `disabled` on it, and gives `state()` and `set(value)` through
+`#c="queryBuilderOperator"`.
+
+```ts title="operator-select.ts"
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { QUERY_BUILDER } from "@fragiola/query-builder-angular";
+import { OPERATOR_LABELS } from "./fields";
+
+@Component({
+    selector: "operator-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <select queryBuilderOperator #c="queryBuilderOperator" aria-label="Operator"
+            (change)="c.set($any($event.target).value)">
+            @for (operator of c.state().operators; track operator) {
+                <option [value]="operator" [selected]="operator === c.state().operator">
+                    {{ labels[operator] ?? operator }}
+                </option>
+            }
+        </select>
+    `,
+})
+export class OperatorSelect {
+    protected readonly labels = OPERATOR_LABELS;
+}
 ```
 
 </Framework>
@@ -163,6 +203,47 @@ const { state } = control;
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="value.ts"
+import type { injectRuleValue, JsonValue, RuleValueState } from "@fragiola/query-builder-angular";
+
+/** What `injectRuleValue` gives, handed to the control the value calls for. */
+export type ValueControl = ReturnType<typeof injectRuleValue>;
+
+export const typed = (state: RuleValueState, text: string): JsonValue =>
+    state.editor === "number" && text !== "" ? Number(text) : text;
+```
+
+```ts title="value-editor.ts"
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { injectRuleValue } from "@fragiola/query-builder-angular";
+import { ValueBounds } from "./value-bounds";
+import { ValueList } from "./value-list";
+import { ValueSingle } from "./value-single";
+
+@Component({
+    selector: "value-editor",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [ValueBounds, ValueList, ValueSingle],
+    template: `
+        @let state = control.state();
+        @if (state.arity === 2) {
+            <value-bounds [control]="control" />
+        } @else if (state.arity === "n") {
+            <value-list [control]="control" />
+        } @else if (state.arity !== 0) {
+            <value-single [control]="control" />
+        }
+    `,
+})
+export class ValueEditor {
+    protected readonly control = injectRuleValue();
+}
+```
+
+</Framework>
+
 ## Between: two inputs
 
 A `between` (and `notBetween`) holds `[from, to]`. Render an input per bound, and set the pair:
@@ -229,6 +310,43 @@ function edit(at: 0 | 1, event: Event) {
     <input v-bind="props" aria-label="To" :type="state.editor === 'date' ? 'date' : 'number'"
         :value="String(bounds[1] ?? '')" @input="edit(1, $event)" />
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+Each input carries `[queryBuilderValue]`, so both bounds get the value's attributes and
+`disabled`:
+
+```ts title="value-bounds.ts"
+@Component({
+    selector: "value-bounds",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        @let state = control().state();
+        <input queryBuilderValue aria-label="From" [type]="state.editor === 'date' ? 'date' : 'number'"
+            [value]="bounds()[0] ?? ''" (input)="edit(0, $any($event.target).value)" />
+        <span aria-hidden="true">and</span>
+        <input queryBuilderValue aria-label="To" [type]="state.editor === 'date' ? 'date' : 'number'"
+            [value]="bounds()[1] ?? ''" (input)="edit(1, $any($event.target).value)" />
+    `,
+})
+export class ValueBounds {
+    readonly control = input.required<ValueControl>();
+    protected readonly bounds = computed(() => {
+        const value = this.control().state().value;
+        const [from = "", to = ""] = Array.isArray(value) ? value : [];
+        return [from, to];
+    });
+
+    protected edit(at: 0 | 1, text: string) {
+        const next: JsonValue[] = [...this.bounds()];
+        next[at] = typed(this.control().state(), text);
+        this.control().set(next);
+    }
+}
 ```
 
 </Framework>
@@ -304,6 +422,45 @@ function toggle(option: FieldOption, checked: boolean) {
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="value-list.ts"
+@Component({
+    selector: "value-list",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <fieldset queryBuilderValue aria-label="Values">
+            @for (option of options(); track option.value) {
+                <label>
+                    <input type="checkbox" [disabled]="control().state().disabled"
+                        [checked]="chosen().includes(option.value)"
+                        (change)="toggle(option, $any($event.target).checked)" />
+                    {{ option.label ?? option.value }}
+                </label>
+            }
+        </fieldset>
+    `,
+})
+export class ValueList {
+    readonly control = input.required<ValueControl>();
+    protected readonly options = computed(() => flat(this.control().state().options));
+    protected readonly chosen = computed(() => {
+        const value = this.control().state().value;
+        return Array.isArray(value) ? value : [];
+    });
+
+    protected toggle(option: FieldOption, checked: boolean) {
+        const chosen = this.chosen();
+        this.control().set(
+            checked ? [...chosen, option.value] : chosen.filter((each) => each !== option.value),
+        );
+    }
+}
+```
+
+</Framework>
+
 On a text or number field, a list of typed values (chips, one input per value) works the same
 way: `set` the whole new array. The [multi-value](/examples/multi-value) example shows the three.
 
@@ -356,6 +513,30 @@ const { state, props, set } = useRuleValueSource();
         <option value="field">another field</option>
     </select>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="source-toggle.ts"
+@Component({
+    selector: "source-toggle",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        @if (source.state().valueSources.length > 1) {
+            <select queryBuilderValueSource aria-label="Compare with"
+                (change)="source.set($any($event.target).value === 'field' ? 'field' : 'value')">
+                <option value="value" [selected]="source.state().valueSource === 'value'">a value</option>
+                <option value="field" [selected]="source.state().valueSource === 'field'">another field</option>
+            </select>
+        }
+    `,
+})
+export class SourceToggle {
+    protected readonly source = injectRuleValueSource();
+}
 ```
 
 </Framework>
@@ -416,9 +597,41 @@ const { state, props, set } = useGroupCombinator();
 
 </Framework>
 
+<Framework name="angular">
+
+`[queryBuilderCombinator]` is the button; `injectGroupCombinator()` gives the control to a
+component of yours. Its `props()` hold the part's attributes: bind the ones your styles and tests
+read, and `disabled` from the state.
+
+```ts title="combinator-select.ts"
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { injectGroupCombinator } from "@fragiola/query-builder-angular";
+
+@Component({
+    selector: "combinator-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @let state = combinator.state();
+        <select aria-label="Combinator" [disabled]="state.disabled"
+            [attr.data-query-builder-part]="combinator.props()['data-query-builder-part']"
+            [attr.data-node-id]="combinator.props()['data-node-id']"
+            (change)="combinator.set($any($event.target).value)">
+            @for (each of state.combinators; track each) {
+                <option [value]="each" [selected]="each === state.combinator">{{ each.toUpperCase() }}</option>
+            }
+        </select>
+    `,
+})
+export class CombinatorSelect {
+    protected readonly combinator = injectGroupCombinator();
+}
+```
+
+</Framework>
+
 ## One control per render
 
-Each hook (each composable) subscribes to its own slice of its node: typing in a value
+Each hook (each composable, each control directive) subscribes to its own slice of its node: typing in a value
 re-renders that value control only, not the rule, its other controls, its siblings or its groups
 ([Performance](/docs/concepts/performance)). Keep each control in a component of its own, as
 above, so a keystroke renders nothing else.

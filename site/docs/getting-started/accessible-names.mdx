@@ -52,13 +52,34 @@ const { state } = useGroup(() => props.nodeId);
 
 </Framework>
 
-`useGroup` gives the group's `level` (1 for the root), its `path` and its `combinator`, which a
-name may say.
+<Framework name="angular">
+
+```ts title="group-block.ts"
+@Component({
+    selector: "group-block",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <div [queryBuilderGroup]="nodeId()" #group="queryBuilderGroup"
+            [attr.aria-label]="group.state().level === 1 ? 'Members filter' : 'Group at level ' + group.state().level">
+            <!-- … -->
+        </div>
+    `,
+})
+export class GroupBlock {
+    readonly nodeId = input<string>();
+}
+```
+
+</Framework>
+
+`useGroup` (`[queryBuilderGroup]`'s `state()` in Angular) gives the group's `level` (1 for the
+root), its `path` and its `combinator`, which a name may say.
 
 ## Name every control
 
-A rule's controls are your elements; the part hooks (composables in Vue) add their state, never a name. A screen
-reader moving through a rule hears "Field", "Operator" and "Value" only if you say so:
+A rule's controls are your elements; the part hooks (composables in Vue, control directives in
+Angular) add their state, never a name. A screen reader moving through a rule hears "Field", "Operator" and "Value" only if you say so:
 
 <Framework name="react">
 
@@ -100,6 +121,29 @@ const { state, props, set } = useRuleField();
         <option v-for="name in state.fields" :key="name" :value="name">{{ fieldLabel(name) }}</option>
     </select>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="field-select.ts"
+@Component({
+    selector: "field-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <select queryBuilderField #c="queryBuilderField" aria-label="Field"
+            (change)="c.set($any($event.target).value)">
+            @for (name of c.state().fields; track name) {
+                <option [value]="name" [selected]="name === c.state().field">{{ label(name) }}</option>
+            }
+        </select>
+    `,
+})
+export class FieldSelect {
+    protected readonly label = fieldLabel;
+}
 ```
 
 </Framework>
@@ -149,6 +193,27 @@ const { state } = useRuleField();
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="rule-handle.ts"
+@Component({
+    selector: "rule-handle",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, LucideGripVertical],
+    template: `
+        <button queryBuilderHandle [attr.aria-label]="'Rule: ' + label()">
+            <svg lucideGripVertical aria-hidden="true"></svg>
+        </button>
+    `,
+})
+export class RuleHandle {
+    private readonly field = injectRuleField();
+    protected readonly label = computed(() => fieldLabel(this.field.state().field));
+}
+```
+
+</Framework>
+
 Describe the keys once, in a paragraph every handle points to with `aria-describedby`, as the
 [keyboard](/examples/keyboard) example does.
 
@@ -177,6 +242,16 @@ you, with the icon hidden:
 ```vue
 <button type="button" aria-label="Remove rule" @click="model.run('node.remove', { nodeId })">
     <X aria-hidden="true" />
+</button>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```html
+<button type="button" aria-label="Remove rule" (click)="remove()">
+    <svg lucideX aria-hidden="true"></svg>
 </button>
 ```
 
@@ -217,10 +292,23 @@ too, when the word alone does not:
 
 </Framework>
 
+<Framework name="angular">
+
+```html
+<!-- the directive sits on your own button: its name from its state -->
+<button queryBuilderCombinator #c="queryBuilderCombinator"
+    [attr.aria-label]="'Combinator ' + c.state().combinator + ', press to switch'">
+    {{ c.state().combinator.toUpperCase() }}
+</button>
+<button queryBuilderNot>NOT</button>
+```
+
+</Framework>
+
 `QueryBuilder.Not` sets `aria-pressed`, so "NOT, toggle button, pressed" is all it needs.
 
 ## Say what changed
 
 The engine announces a structural change (a rule added, a node removed or moved, a drag's step)
-as data, through `onAnnounce` (`@announce` in Vue); the words go in a live region of yours
+as data, through `onAnnounce` (`@announce` in Vue, `(announce)` in Angular); the words go in a live region of yours
 ([Keyboard and accessibility](/docs/concepts/keyboard-and-accessibility#word-the-announcements)).

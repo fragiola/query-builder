@@ -52,6 +52,33 @@ const { engine } = useQueryBuilder<QueryBuilderTypes, typeof FEATURES>();
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="focus-first-rule.ts"
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { injectQueryBuilder, type QueryBuilderTypes } from "@fragiola/query-builder-angular";
+import { dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+
+@Component({
+    selector: "focus-first-rule",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `<button type="button" (click)="focus()">Go to the first rule</button>`,
+})
+export class FocusFirstRule {
+    readonly ruleId = input.required<string>();
+    // signals: read them in a handler, never in the constructor (the root has no model yet)
+    private readonly qb = injectQueryBuilder<QueryBuilderTypes, typeof FEATURES>();
+
+    protected focus() {
+        this.qb.engine().run("focus", { nodeId: this.ruleId() });
+    }
+}
+```
+
+</Framework>
+
 ## `createQueryBuilderEngine`
 
 ```ts
@@ -154,8 +181,8 @@ export function announcementText(announcement: Announcement): string | undefined
 
 ## The adapter surface
 
-`engine.adapter` is for adapter authors (the React and the Vue adapters' `Root` and their parts call it); an
-app never needs it.
+`engine.adapter` is for adapter authors (the React, the Vue and the Angular adapters' root and their
+parts call it); an app never needs it.
 
 | member | signature | description |
 | --- | --- | --- |

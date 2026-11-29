@@ -1,6 +1,6 @@
 ---
 title: Hooks
-description: The hooks (composables in Vue) - the model and the engine, a group's and a rule's state, and the part hooks that make your own elements a rule's controls.
+description: The hooks (Vue composables, Angular injection functions) - the model and engine, a group's and a rule's state, and the part hooks for your controls.
 ---
 
 The hooks work inside a `QueryBuilder.Root`. Each one reads its node only and re-renders only when
@@ -24,6 +24,14 @@ call it in `setup`; its id is a value, a ref or a getter (`useRuleValue(() => pr
 `state` and `props` are computed refs (a template unwraps them, `v-bind="props"`), `set` a plain
 function. The types below are the React ones; the Vue ones wrap `state` and `props` in
 `ComputedRef` ([Vue primitives](/docs/api/vue)).
+
+In Angular, `@fragiola/query-builder-angular` has every hook as an injection function, `inject` for
+`use` (`injectQueryBuilder`, `injectGroup`, `injectRule`, `injectRuleField`, `injectRuleOperator`,
+`injectRuleValue`, `injectRuleValueSource`, `injectGroupCombinator`): call it in an injection
+context; its id is a value or a getter (`injectRuleValue(() => this.ruleId())`); `state` and
+`props` are signals, `set` a plain function, and `injectQueryBuilder` gives `model` and `engine` as
+signals. The rule's four controls are also directives on your element (`[queryBuilderField]`, …),
+which keep `props` on it ([Angular directives](/docs/api/angular)).
 
 ## `useQueryBuilder`
 
@@ -78,6 +86,36 @@ const payload = computed(() => ({ groupId: state.value.nodeId }));
     <button type="button" :disabled="!model.can('rule.add', payload)" @click="model.run('rule.add', payload)">Add rule</button>
 </template>
 ```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="add-rule.ts"
+@Component({
+    selector: "add-rule",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `<button type="button" [disabled]="!allowed()" (click)="add()">Add rule</button>`,
+})
+export class AddRule {
+    private readonly qb = injectQueryBuilder();
+    private readonly group = injectGroup();
+    // asked again when the group's state (its lock) or the model changes
+    protected readonly allowed = computed(() =>
+        this.qb.model().can("rule.add", { groupId: this.group.state().nodeId }),
+    );
+
+    protected add() {
+        this.qb.model().run("rule.add", { groupId: this.group.state().nodeId });
+    }
+}
+```
+
+In Angular the hooks are injection functions of the same names with `inject` for `use`
+(`injectGroup`, `injectRuleValue`, …), called in an injection context (a field initializer or the
+constructor), their `state` and `props` signals. Read `injectQueryBuilder().model()` in a
+`computed`, an `effect` or a handler, never in the constructor or a field initializer: the root
+has not been given its model yet there (Angular's NG0950).
 
 </Framework>
 
@@ -148,6 +186,20 @@ const { state, props: attributes } = useGroup(() => props.groupId);
         <slot />
     </fieldset>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular the group's directive is the part on your own element, so `injectGroup` serves a
+component that only shows a group's state; the element itself carries `[queryBuilderGroup]`:
+
+```html
+<fieldset [queryBuilderGroup]="groupId()" #group="queryBuilderGroup"
+    [attr.aria-label]="'Group at level ' + group.state().level" [disabled]="group.state().disabled">
+    <!-- … -->
+</fieldset>
 ```
 
 </Framework>
@@ -254,6 +306,31 @@ const { state, props, set } = useRuleField();
         <option v-for="name in state.fields" :key="name" :value="name">{{ LABELS[name] ?? name }}</option>
     </select>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="field-select.ts"
+const LABELS: Readonly<Record<string, string>> = { firstName: "First name", age: "Age" };
+
+@Component({
+    selector: "field-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <!-- the control directive: injectRuleField() as a part on your element -->
+        <select queryBuilderField #c="queryBuilderField" aria-label="Field" (change)="c.set($any($event.target).value)">
+            @for (name of c.state().fields; track name) {
+                <option [value]="name" [selected]="name === c.state().field">{{ labels[name] ?? name }}</option>
+            }
+        </select>
+    `,
+})
+export class FieldSelect {
+    protected readonly labels = LABELS;
+}
 ```
 
 </Framework>
@@ -381,6 +458,44 @@ function edit(index: number, text: string) {
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="value-input.ts"
+@Component({
+    selector: "value-input",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        @let state = control.state();
+        @if (state.editor === "checkbox") {
+            <input queryBuilderValue type="checkbox" aria-label="Value" [checked]="state.value === true"
+                (change)="control.set($any($event.target).checked)" />
+        } @else if (state.editor !== "none") {
+            <!-- one input per value: a between's two bounds side by side -->
+            @for (value of values(); track $index) {
+                <input queryBuilderValue [attr.aria-label]="values().length > 1 ? 'Value ' + ($index + 1) : 'Value'"
+                    [type]="state.editor === 'multiselect' ? 'text' : state.editor" [value]="value ?? ''"
+                    (input)="edit($index, $any($event.target).value)" />
+            }
+        }
+    `,
+})
+export class ValueInput {
+    protected readonly control = injectRuleValue();
+    protected readonly values = computed<JsonValue[]>(() => {
+        const value = this.control.state().value;
+        return Array.isArray(value) ? value : [value];
+    });
+
+    protected edit(index: number, text: string) {
+        const value = this.control.state().value;
+        this.control.set(Array.isArray(value) ? value.map((each, at) => (at === index ? text : each)) : text);
+    }
+}
+```
+
+</Framework>
+
 [Field types](/examples/field-types) renders an editor for each `editor`, and
 [multi-value](/examples/multi-value) the two bounds of a between and the list of an `in`.
 
@@ -467,6 +582,30 @@ const { state, props, set } = useGroupCombinator();
         <option v-for="combinator in state.combinators" :key="combinator" :value="combinator">{{ combinator.toUpperCase() }}</option>
     </select>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="combinator-select.ts"
+@Component({
+    selector: "combinator-select",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <select aria-label="Combinator" [disabled]="combinator.state().disabled"
+            [attr.data-query-builder-part]="combinator.props()['data-query-builder-part']"
+            [attr.data-node-id]="combinator.props()['data-node-id']"
+            (change)="combinator.set($any($event.target).value)">
+            @for (each of combinator.state().combinators; track each) {
+                <option [value]="each" [selected]="each === combinator.state().combinator">{{ each.toUpperCase() }}</option>
+            }
+        </select>
+    `,
+})
+export class CombinatorSelect {
+    protected readonly combinator = injectGroupCombinator();
+}
 ```
 
 </Framework>

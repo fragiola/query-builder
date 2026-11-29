@@ -136,9 +136,48 @@ const reasons = computed(() => {
 
 </Framework>
 
-`useRule` re-renders when the rule's `invalid` state changes, so the list follows. (In Vue, the
-model is not reactive: a computed reads the refs that change with the reasons, here the rule's
-state and its value's.) A component that shows the whole query's state subscribes to the model:
+<Framework name="angular">
+
+```ts title="rule-reasons.ts"
+const REASONS: Readonly<Record<string, string>> = {
+    "age-range": "Age must be a whole number from 0 to 130.",
+    "empty-group": "Add at least one rule.",
+    "invalid-value": "This value does not fit the operator.",
+};
+
+@Component({
+    selector: "rule-reasons",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <ul [id]="rule.state().nodeId + '-reasons'">
+            @for (reason of reasons(); track reason) {
+                <li>{{ words[reason] ?? reason }}</li>
+            }
+        </ul>
+    `,
+})
+export class RuleReasons {
+    protected readonly words = REASONS;
+    private readonly qb = injectQueryBuilder();
+    protected readonly rule = injectRule();
+    // the model is no reactive state: the computed reads the signals that change with the reasons,
+    // the rule's state and its value's
+    private readonly value = injectRuleValue();
+    protected readonly reasons = computed(() => {
+        this.value.state();
+        const { invalid, nodeId } = this.rule.state();
+        return invalid
+            ? (this.qb.model().get("validation-by", { nodeId })?.reasons ?? []).map(String)
+            : [];
+    });
+}
+```
+
+</Framework>
+
+`useRule` re-renders when the rule's `invalid` state changes, so the list follows. (In Vue and Angular,
+the model is not reactive: a computed reads the refs or signals that change with the reasons, here
+the rule's state and its value's.) A component that shows the whole query's state subscribes to the model:
 
 <Framework name="react">
 
@@ -155,6 +194,23 @@ const valid = shallowRef(model.is("query-valid"));
 onScopeDispose(model.subscribe(() => {
     valid.value = model.is("query-valid");
 }));
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts
+protected readonly valid = signal(true);
+
+constructor() {
+    // the model in an effect, never in the constructor itself: the root's input is set later
+    effect((onCleanup) => {
+        const model = this.qb.model();
+        this.valid.set(model.is("query-valid"));
+        onCleanup(model.subscribe(() => this.valid.set(model.is("query-valid"))));
+    });
+}
 ```
 
 </Framework>
@@ -203,6 +259,26 @@ const { state, props: attributes, set } = useRuleValue(() => props.ruleId);
     <input v-bind="attributes" aria-label="Value" :aria-describedby="`${props.ruleId}-reasons`"
         :value="String(state.value ?? '')" @input="set(($event.target as HTMLInputElement).value)" />
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="text-value.ts"
+@Component({
+    selector: "text-value",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER],
+    template: `
+        <input [queryBuilderValue]="ruleId()" #c="queryBuilderValue" aria-label="Value"
+            [attr.aria-describedby]="ruleId() + '-reasons'"
+            [value]="c.state().value ?? ''" (input)="c.set($any($event.target).value)" />
+    `,
+})
+export class TextValue {
+    readonly ruleId = input.required<string>();
+}
 ```
 
 </Framework>

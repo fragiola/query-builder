@@ -123,6 +123,38 @@ const { state, props, set } = useRuleValue();
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="rule-row.ts"
+@Component({
+    selector: "rule-row",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, FieldSelect],
+    template: `
+        <!-- the state is in data-*: \`.rule[data-invalid]\` styles an invalid rule -->
+        <div [queryBuilderRule]="nodeId()" class="rule">
+            <field-select />
+            <input queryBuilderValue #value="queryBuilderValue" aria-label="Value"
+                [value]="value.state().value ?? ''" (input)="value.set($any($event.target).value)" />
+            <button type="button" aria-label="Remove rule" (click)="remove()">×</button>
+        </div>
+    `,
+})
+export class RuleRow {
+    readonly nodeId = input.required<string>();
+    private readonly qb = injectQueryBuilder();
+
+    protected remove() {
+        this.qb.model().run("node.remove", { nodeId: this.nodeId() });
+    }
+}
+```
+
+A control directive on an element of the rule's own template reads that rule; for a keystroke to
+render the value only, keep it in a component of its own, as `field-select` is.
+
+</Framework>
+
 ## Props
 
 The rule's own props (`RuleProps`). It also takes the [common props](/docs/api/root#common-props)

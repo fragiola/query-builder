@@ -6,8 +6,9 @@ description: What every QueryBuilder part accepts and guarantees (its element, r
 Every part of `QueryBuilder.*`, and `DropIndicator` from `/drag-and-drop`, follows one contract,
 the same in every Fragiola library. Learn it once and every part composes the same way with your
 components, your styling and your tests. Each framework writes it in its own idiom: the table below
-is React's, and [Vue primitives](/docs/api/vue) maps every row to Vue's props, slots and
-attributes.
+is React's, [Vue primitives](/docs/api/vue) maps every row to Vue's props, slots and
+attributes, and [Angular directives](/docs/api/angular) to Angular's directives, `exportAs` and
+templates.
 
 ## What a part accepts
 
@@ -54,7 +55,26 @@ In Vue, `class` and `style` are plain attributes merged with the part's, listene
 
 </Framework>
 
-A `render` function (the `#render` slot, in Vue) receives the props to spread (attributes,
+<Framework name="angular">
+
+```html
+<!-- the directive sits on your element: that is Angular's render; its classes and attributes are yours -->
+<article [queryBuilderRule]="child.id" #rule="queryBuilderRule" class="rule"
+    [class.rule-invalid]="rule.state().invalid" (dblclick)="openDetails(child.id)">
+    <!-- … -->
+</article>
+```
+
+In Angular each part is a standalone attribute directive on the element you write (any tag): its
+`class`, `style` and attributes are yours, kept as they are; its state is in `data-*` and in the
+directive's `state()` signal (`#rule="queryBuilderRule"`); your listeners run after the part's
+own (`(click)` on a `[queryBuilderCombinator]` reads the new combinator). The part writes its
+attributes itself, never through your component's bindings.
+
+</Framework>
+
+A `render` function (the `#render` slot, in Vue; in Angular, the directive on your element)
+receives the props to spread (attributes,
 handlers and a callback `ref`) and the part's state, so the combinator's label can come from its
 state:
 
@@ -89,13 +109,26 @@ inside your element.
 
 </Framework>
 
+<Framework name="angular">
+
+```html
+<button queryBuilderCombinator #c="queryBuilderCombinator" class="combinator">
+    {{ labels[c.state().combinator] }}
+</button>
+```
+
+The directive is on your own button, so there is no `render`: its state comes through `exportAs`
+(`#c="queryBuilderCombinator"`), and its content is your template's.
+
+</Framework>
+
 A part renders no text, sets no `aria-label` and adds no class name: the words, the names and
 the styles are yours.
 
 ## Each part's state
 
 The state is what `className`, `style` and `render` receive (in Vue, what the `#render` slot and
-the default slot receive):
+the default slot receive; in Angular, each directive's `state()` through `exportAs`):
 
 | part | state |
 | --- | --- |
@@ -138,6 +171,8 @@ The control parts (`field`, `operator`, `value-source`, `value`, and `combinator
 a node is dragged, `data-dragging` is on each of its parts but its list and items.
 
 A template ref on a part (`ref="group"` in Vue) is the part's component; its element is `$el`.
+In Angular a template reference variable (`#group`) is your element, and
+`#group="queryBuilderGroup"` the directive.
 
 ## Boolean state is present or absent
 
@@ -204,6 +239,33 @@ const { state, props: attributes } = useRule(() => props.nodeId);
         <slot />
     </article>
 </template>
+```
+
+</Framework>
+
+<Framework name="angular">
+
+In Angular the node's directive is already on your element: `<article [queryBuilderRule]="nodeId()">`
+gives it the attributes and the controls inside it their rule. `injectRule()` and `injectGroup()`
+give the same `{ state, props }` to a component that only shows the state:
+
+```ts title="rule-card.ts"
+@Component({
+    selector: "rule-card",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, FieldSelect, ValueInput],
+    template: `
+        <article [queryBuilderRule]="nodeId()" #rule="queryBuilderRule"
+            [attr.aria-label]="rule.state().invalid ? 'Invalid rule' : 'Rule'">
+            <!-- in this template, not projected: a part finds its node where it is declared -->
+            <field-select />
+            <value-input />
+        </article>
+    `,
+})
+export class RuleCard {
+    readonly nodeId = input.required<string>();
+}
 ```
 
 </Framework>

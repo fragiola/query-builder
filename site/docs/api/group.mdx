@@ -106,6 +106,46 @@ const { state } = useGroup(() => props.nodeId);
 
 </Framework>
 
+<Framework name="angular">
+
+```ts title="group-block.ts"
+@Component({
+    selector: "group-block",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, RuleRow],
+    template: `
+        <!-- the state is in data-*: \`.group[data-not]\` styles a negated group -->
+        <div [queryBuilderGroup]="nodeId()" #group="queryBuilderGroup" class="group"
+            [attr.aria-label]="group.state().level === 1 ? 'Query' : 'Group at level ' + group.state().level">
+            <div class="header">
+                <button queryBuilderNot>NOT</button>
+                <button queryBuilderCombinator>{{ group.state().combinator.toUpperCase() }}</button>
+                <button type="button" (click)="add(group.state().nodeId)">Add rule</button>
+            </div>
+            <div queryBuilderRules class="rules">
+                <div *queryBuilderChild="let child" [queryBuilderItem]="child">
+                    @if (child.type === "group") {
+                        <group-block [nodeId]="child.id" />
+                    } @else {
+                        <rule-row [nodeId]="child.id" />
+                    }
+                </div>
+            </div>
+        </div>
+    `,
+})
+export class GroupBlock {
+    readonly nodeId = input<string>();
+    private readonly qb = injectQueryBuilder();
+
+    protected add(groupId: string) {
+        this.qb.model().run("rule.add", { groupId });
+    }
+}
+```
+
+</Framework>
+
 [Nested groups](/examples/nested-groups) shows groups inside groups, each with its own header.
 
 ## Props

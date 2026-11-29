@@ -27,6 +27,14 @@ import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-vue/drag-and
 
 </Framework>
 
+<Framework name="angular">
+
+```ts
+import { DropIndicator, dragAndDrop } from "@fragiola/query-builder-angular/drag-and-drop";
+```
+
+</Framework>
+
 ## Behaviour
 
 - It renders a `div` while the drag targets its node, and nothing otherwise: no element sits in
@@ -84,6 +92,33 @@ const props = defineProps<{ nodeId: string }>();
     </QueryBuilder.Rule>
 </template>
 ```
+
+</Framework>
+
+<Framework name="angular">
+
+```ts title="rule-row.ts"
+@Component({
+    selector: "rule-row",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [QUERY_BUILDER, DropIndicator],
+    template: `
+        <div [queryBuilderRule]="nodeId()" class="rule">
+            <button queryBuilderHandle aria-label="Move rule">⋮⋮</button>
+            <!-- the rule's controls -->
+            <!-- structural: the element exists only while a drag targets the rule; let drop is its state -->
+            <div *queryBuilderDropIndicator="let drop" class="drop-indicator" [class.copy]="drop.copy"></div>
+        </div>
+    `,
+})
+export class RuleRow {
+    readonly nodeId = input.required<string>();
+}
+```
+
+In Angular `DropIndicator` is the structural `*queryBuilderDropIndicator` (a part shown only in
+some states): its template's element gets the part's attributes, `data-position`, `data-copy`
+and `aria-hidden`, and `let drop` gives `{ position, copy }`.
 
 </Framework>
 

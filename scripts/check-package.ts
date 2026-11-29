@@ -7,11 +7,12 @@
 //   condition, and use only the `types`, `import` and `default` conditions, with targets in `dist`
 //   that the tarball holds;
 // - publint (strict) and attw (`esm-only` profile) pass on the tarball;
-// - every package is the core or an adapter of `ADAPTERS` (React today; the Vue and Angular Epics
-//   add theirs), and each adapter depends on the core at its exact version and passes its smoke
+// - every package is the core or an adapter of `ADAPTERS` (React and Vue today; the Angular Epic
+//   adds its own), and each adapter depends on the core at its exact version and passes its smoke
 //   test: a scratch app outside the workspace that installs the adapter's tarball only (the core
 //   tarball comes as its dependency), typechecks, builds and loads its dev server (`reactSmoke`: a
-//   Vite + React app, its pins the React package's own devDependencies).
+//   Vite + React app, its pins the React package's own devDependencies; `vueSmoke`: a Vite + Vue
+//   app of single-file components checked by vue-tsc on TypeScript 6, its pins examples/vue's).
 import { execFileSync, spawn } from "node:child_process";
 import {
     mkdirSync,
@@ -139,16 +140,21 @@ export interface AdapterCheck {
 }
 
 /**
- * The version the smoke app installs of `name`: the adapter's own pin (its devDependencies, what
- * its tests run on). A pin missing from it fails.
+ * The version the smoke app installs of `name`: the pin of `dir` (`packages/react`: the adapter's
+ * devDependencies, what its tests run on; `examples/vue`: what a Vue app installs, the Vite plugin
+ * of its components and vue-tsc's TypeScript 6 included). A pin missing from it fails.
  */
 function smokeVersion(dir: string, name: string): string {
     const manifest = JSON.parse(
-        readFileSync(join(root, "packages", dir, "package.json"), "utf8"),
-    ) as { devDependencies?: Record<string, string> };
-    const version = manifest.devDependencies?.[name];
+        readFileSync(join(root, dir, "package.json"), "utf8"),
+    ) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+    };
+    const version =
+        manifest.devDependencies?.[name] ?? manifest.dependencies?.[name];
     if (version === undefined) {
-        throw new Error(`packages/${dir} does not pin ${name}`);
+        throw new Error(`${dir} does not pin ${name}`);
     }
     return version;
 }
@@ -251,7 +257,7 @@ if (root) {
  * pins; Vite compiles the JSX itself.
  */
 function writeReactSmokeApp(dir: string, core: string, react: string): void {
-    const version = (name: string) => smokeVersion("react", name);
+    const version = (name: string) => smokeVersion("packages/react", name);
     const manifest = {
         name: "query-builder-smoke",
         private: true,
@@ -368,9 +374,24 @@ async function loadThroughDevServer(
                 await new Promise((resolve) => setTimeout(resolve, 250));
             }
         }
-        const code = await fetchOk(`${base}${entryPath}`);
-        const imports = servedImports(code);
-        for (const path of imports) await fetchOk(`${base}${path}`);
+        // the entry and the app's own modules it reaches (`/src/app.vue`), each import loaded
+        const seen = new Set<string>([entryPath]);
+        const queue = [entryPath];
+        const imports: string[] = [];
+        for (
+            let path = queue.shift();
+            path !== undefined;
+            path = queue.shift()
+        ) {
+            const code = await fetchOk(`${base}${path}`);
+            for (const imported of servedImports(code)) {
+                if (seen.has(imported)) continue;
+                seen.add(imported);
+                imports.push(imported);
+                if (imported.startsWith("/src/")) queue.push(imported);
+                else await fetchOk(`${base}${imported}`);
+            }
+        }
         if (!imports.some((path) => path.includes("@fragiola"))) {
             throw new Error(
                 `the dev server's entry imports no package (${entryPath}): ${imports.join(", ")}`,
@@ -401,9 +422,199 @@ async function reactSmoke(
     await loadThroughDevServer(app, "/src/main.tsx");
 }
 
+// Everything from the Vue package, the core included: a Vue app installs that one only. A query
+// builder in single-file components, so that vue-tsc checks the templates against the published
+// types: every primitive with its slots (`#render`, `v-slot="{ child }"`, the combinator's state),
+// `@announce`, the composables typed by the registry, drag and drop and a formatter from their
+// entries.
+const VUE_SMOKE_MAIN = `import { createApp } from "vue";
+import App from "./app.vue";
+
+createApp(App).mount("#root");
+`;
+
+const VUE_SMOKE_TYPES = `export type Types = { field: "name" | "age"; operator: string; combinator: "and" | "or" };
+`;
+
+const VUE_SMOKE_RULE = `<script setup lang="ts">
+import { QueryBuilder, useRuleField, useRuleOperator, useRuleValue } from "@fragiola/query-builder-vue";
+import { DropIndicator } from "@fragiola/query-builder-vue/drag-and-drop";
+import type { Types } from "./types";
+
+defineProps<{ nodeId: string }>();
+const field = useRuleField<Types>();
+const operator = useRuleOperator<Types>();
+const value = useRuleValue<Types>();
+</script>
+
+<template>
+    <QueryBuilder.Rule :node-id="nodeId">
+        <QueryBuilder.Handle aria-label="Move rule" />
+        <select v-bind="field.props.value" aria-label="Field" :value="field.state.value.field"
+            @change="field.set(($event.target as HTMLSelectElement).value as Types['field'])">
+            <option v-for="name in field.state.value.fields" :key="name">{{ name }}</option>
+        </select>
+        <select v-bind="operator.props.value" aria-label="Operator" :value="operator.state.value.operator"
+            @change="operator.set(($event.target as HTMLSelectElement).value)">
+            <option v-for="name in operator.state.value.operators" :key="name">{{ name }}</option>
+        </select>
+        <input v-bind="value.props.value" aria-label="Value" :value="String(value.state.value.value)"
+            @input="value.set(($event.target as HTMLInputElement).value)" />
+        <DropIndicator />
+    </QueryBuilder.Rule>
+</template>
+`;
+
+const VUE_SMOKE_GROUP = `<script setup lang="ts">
+import { QueryBuilder } from "@fragiola/query-builder-vue";
+import AppRule from "./app-rule.vue";
+
+defineOptions({ name: "AppGroup" });
+defineProps<{ nodeId?: string }>();
+</script>
+
+<template>
+    <QueryBuilder.Group :node-id="nodeId" aria-label="Group">
+        <template #render="{ props, state, children }">
+            <fieldset v-bind="props" :data-level="state.level"><component :is="children" /></fieldset>
+        </template>
+        <QueryBuilder.Handle aria-label="Move group" />
+        <QueryBuilder.Combinator v-slot="{ combinator }">{{ combinator }}</QueryBuilder.Combinator>
+        <QueryBuilder.Not>Not</QueryBuilder.Not>
+        <QueryBuilder.Rules v-slot="{ child }" :item="{ class: 'item' }">
+            <AppGroup v-if="child.type === 'group'" :node-id="child.id" />
+            <AppRule v-else :node-id="child.id" />
+        </QueryBuilder.Rules>
+    </QueryBuilder.Group>
+</template>
+`;
+
+const VUE_SMOKE_APP = `<script setup lang="ts">
+import { type Announcement, createQueryBuilderModel, QueryBuilder } from "@fragiola/query-builder-vue";
+import { dragAndDrop } from "@fragiola/query-builder-vue/drag-and-drop";
+import { formatSql } from "@fragiola/query-builder-vue/format/sql";
+import { parseSql } from "@fragiola/query-builder-vue/parse/sql";
+import AppGroup from "./app-group.vue";
+import type { Types } from "./types";
+
+const fields = [
+    { name: "name", datatype: "text", label: "Name" },
+    { name: "age", datatype: "number", label: "Age" },
+] as const;
+const parsed = parseSql("name = 'Ada' AND age > 30");
+const model = createQueryBuilderModel<Types>(
+    { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+    { fields },
+);
+const features = [dragAndDrop()];
+
+function onAnnounce(announcement: Announcement) {
+    console.log(announcement.kind);
+}
+</script>
+
+<template>
+    <QueryBuilder.Root :model="model" :features="features" @announce="onAnnounce">
+        <AppGroup />
+        <output>{{ formatSql(model.get("query-json"), { fields }).sql }}</output>
+        <output>{{ parsed.issues.length }}</output>
+    </QueryBuilder.Root>
+</template>
+`;
+
+const VUE_SMOKE_SHIM = `declare module "*.vue" {
+    import type { DefineComponent } from "vue";
+    const component: DefineComponent;
+    export default component;
+}
+`;
+
+/**
+ * A scratch Vite + Vue app in \`dir\` that depends on the Vue tarball only (the core tarball
+ * stands in for its dependency). vue-tsc runs on TypeScript 6 (it does not run on TypeScript 7
+ * yet), its versions examples/vue's (\`@vitejs/plugin-vue\` included), with the published
+ * declarations checked too (no skipLibCheck).
+ */
+function writeVueSmokeApp(dir: string, core: string, vue: string): void {
+    const version = (name: string) => smokeVersion("examples/vue", name);
+    const manifest = {
+        name: "query-builder-smoke-vue",
+        private: true,
+        type: "module",
+        dependencies: {
+            "@fragiola/query-builder-vue": `file:${vue}`,
+            vue: version("vue"),
+        },
+        devDependencies: {
+            "@vitejs/plugin-vue": version("@vitejs/plugin-vue"),
+            typescript: version("typescript"),
+            vite: version("vite"),
+            "vue-tsc": version("vue-tsc"),
+        },
+    };
+    writeFileSync(
+        join(dir, "package.json"),
+        `${JSON.stringify(manifest, null, 4)}\n`,
+    );
+    writeFileSync(
+        join(dir, "pnpm-workspace.yaml"),
+        `overrides:\n  "@fragiola/query-builder": "file:${core}"\n`,
+    );
+    writeFileSync(
+        join(dir, "vite.config.js"),
+        `import vue from "@vitejs/plugin-vue";\nimport { defineConfig } from "vite";\n\nexport default defineConfig({ plugins: [vue()] });\n`,
+    );
+    writeFileSync(
+        join(dir, "index.html"),
+        `<!doctype html>\n<html lang="en">\n<body>\n<div id="root"></div>\n<script type="module" src="/src/main.ts"></script>\n</body>\n</html>\n`,
+    );
+    const tsconfig = {
+        compilerOptions: {
+            target: "ES2022",
+            lib: ["ES2022", "DOM", "DOM.Iterable"],
+            module: "ESNext",
+            moduleResolution: "bundler",
+            jsx: "preserve",
+            strict: true,
+            noUncheckedIndexedAccess: true,
+            verbatimModuleSyntax: true,
+            noEmit: true,
+            types: [],
+        },
+        include: ["src/**/*.ts", "src/**/*.vue"],
+    };
+    writeFileSync(
+        join(dir, "tsconfig.json"),
+        `${JSON.stringify(tsconfig, null, 4)}\n`,
+    );
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "src/main.ts"), VUE_SMOKE_MAIN);
+    writeFileSync(join(dir, "src/types.ts"), VUE_SMOKE_TYPES);
+    writeFileSync(join(dir, "src/app.vue"), VUE_SMOKE_APP);
+    writeFileSync(join(dir, "src/app-group.vue"), VUE_SMOKE_GROUP);
+    writeFileSync(join(dir, "src/app-rule.vue"), VUE_SMOKE_RULE);
+    writeFileSync(join(dir, "src/shims.d.ts"), VUE_SMOKE_SHIM);
+}
+
+/**
+ * The Vue smoke test: the scratch Vite + Vue app installs the Vue tarball, typechecks its
+ * templates (vue-tsc), builds and loads its dev server.
+ */
+async function vueSmoke(
+    app: string,
+    tarballs: { core: string; adapter: string },
+): Promise<void> {
+    writeVueSmokeApp(app, tarballs.core, tarballs.adapter);
+    run("pnpm", ["install", "--no-frozen-lockfile"], app);
+    run("pnpm", ["exec", "vue-tsc", "--noEmit"], app);
+    run("pnpm", ["exec", "vite", "build"], app);
+    await loadThroughDevServer(app, "/src/main.ts");
+}
+
 /** Every adapter, one per package under packages/ but the core (`unlistedPackages` checks it). */
 export const ADAPTERS: readonly AdapterCheck[] = [
     { dir: "react", framework: "react", smoke: reactSmoke },
+    { dir: "vue", framework: "vue", smoke: vueSmoke },
 ];
 
 /** The packages/ directories that are neither the core nor an adapter of `adapters`. */

@@ -2,11 +2,15 @@
 // the tokens, H4). It reads `AND`/`OR`/`NOT` (NOT binds tighter than AND, AND than OR), parentheses,
 // comparisons, `[NOT] LIKE … [ESCAPE …]`, `[NOT] IN (…)`, `[NOT] BETWEEN … AND …`, `IS [NOT] NULL`,
 // quoted identifiers of every dialect, string, number, boolean and null literals, and placeholders
-// (`?`, `$1`, `@p1`, `:p1`) filled from `params`. A `SELECT … WHERE` prefix is skipped. Anything
-// else is an issue with its offset, never a throw. Hand-written, no grammar generator.
+// (`?`, `$1`, `@p1`, `:p1`) filled from `params`, and `1 = 1`, the match-all (`formatSql` of an
+// empty query): no condition, so the empty query at the root and left out inside a group; `1 = 0`
+// is a constant false, an issue. A `SELECT … WHERE` prefix is skipped. Anything else is an issue
+// with its offset, never a throw. Hand-written, no grammar generator.
 import type { JsonValue } from "../../schema/json-schema";
 import {
+    CONSTANT_FALSE,
     groupOf,
+    isEmpty,
     negated,
     type ParsedNode,
     type ParseResult,
@@ -222,6 +226,18 @@ export function parseSql(
             );
         };
         const comparison = (): ParsedNode => {
+            // `1 = 1` is the match-all (an empty group), `1 = 0` a constant false
+            const [one, equals, other] = tokens.slice(i, i + 3);
+            if (
+                one?.kind === "num" &&
+                equals?.kind === "=" &&
+                other?.kind === "num"
+            ) {
+                if (Number(one.text) !== Number(other.text))
+                    throw new ParseStop(CONSTANT_FALSE, one.at);
+                i += 3;
+                return groupOf("and", []);
+            }
             const name = field();
             const not = accept("NOT");
             if (accept("IS")) {
@@ -295,11 +311,12 @@ export function parseSql(
         };
         const unary = (): ParsedNode => {
             // NOT ( … ) is a negated group, NOT of a comparison its opposite operator
+            const at = peek()?.at ?? sql.length;
             if (accept("NOT")) {
                 const parenthesized = peek()?.kind === "(";
                 const inner = unary();
-                return !parenthesized
-                    ? negated(inner)
+                return !parenthesized || isEmpty(inner)
+                    ? negated(inner, at)
                     : inner.type === "rule" || inner.not
                       ? groupOf("and", [inner], true)
                       : { ...inner, not: true };
@@ -314,6 +331,7 @@ export function parseSql(
         const or = (): ParsedNode => chain("OR", and);
         const root = or();
         if (peek()) stop("unexpected text");
-        return root;
+        // a chain of match-alls only is the empty query
+        return isEmpty(root) ? groupOf("and", []) : root;
     });
 }

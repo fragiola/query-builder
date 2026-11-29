@@ -1,10 +1,12 @@
 // JsonLogic (D6): a rule into a document, the forms `formatJsonLogic` writes and their plain
 // variants: `and`/`or`, `!` (and `!!` read as no negation), comparisons of a `var` with a value or
 // another `var` (either side), `in` (a text's substring, or a list's membership), `substr`
-// comparisons for starts and ends, the three-argument `<` and `<=` for between, `true` as an empty
-// group. Anything else is an issue with its JSON path, never a throw.
+// comparisons for starts and ends, the three-argument `<` and `<=` for between, `true` as no
+// condition (the empty query at the root, left out inside a group); `false`, a constant false, is
+// an issue. Anything else is an issue with its JSON path, never a throw.
 import type { JsonValue } from "../../schema/json-schema";
 import {
+    CONSTANT_FALSE,
     groupOf,
     negated,
     type ParsedNode,
@@ -54,8 +56,8 @@ const varOf = (value: JsonValue | undefined): string | undefined => {
 /** Parses a JsonLogic rule into a document. */
 export function parseJsonLogic(logic: unknown): ParseResult {
     const node = (value: unknown, path: string): ParsedNode => {
-        if (typeof value === "boolean")
-            return groupOf(value ? "and" : "or", []);
+        if (value === true) return groupOf("and", []);
+        if (value === false) throw new ParseStop(CONSTANT_FALSE, path);
         const entries =
             typeof value === "object" && value && !Array.isArray(value)
                 ? Object.entries(value)
@@ -78,7 +80,7 @@ export function parseJsonLogic(logic: unknown): ParseResult {
                 args.map((each, i) => node(each, `${at}/${i}`)),
             );
         }
-        if (operation === "!") return negated(node(args[0], `${at}/0`));
+        if (operation === "!") return negated(node(args[0], `${at}/0`), at);
         if (operation === "!!") return node(args[0], `${at}/0`);
         const [first, second, third] = args;
         const left = varOf(first);

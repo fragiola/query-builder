@@ -1,11 +1,14 @@
 // MongoDB (D6): a query document into a document. `$and`, `$or` and `$nor` (a negated `$or`) at any
 // level; a field's value (`=`), `null`, or its operators (`$eq`, `$ne`, `$lt`, `$lte`, `$gt`,
 // `$gte`, `$in`, `$nin`, `$regex` plain or anchored, `$not` of a regex; `$gte` with `$lte` is a
-// between); `$expr` comparing two fields; several keys are joined by `and`. Anything else is an
-// issue with its JSON path, never a throw.
+// between); `$expr` comparing two fields; several keys are joined by `and`. `{}`, the match-all, is
+// no condition (the empty query at the root, left out inside a group); a `$nor` of it is a
+// constant false, an issue. Anything else is an issue with its JSON path, never a throw.
 import type { JsonValue } from "../../schema/json-schema";
 import {
+    CONSTANT_FALSE,
     groupOf,
+    isEmpty,
     negated,
     type ParsedNode,
     type ParseResult,
@@ -68,15 +71,19 @@ export function parseMongoDb(query: unknown): ParseResult {
             if (key === "$and" || key === "$or" || key === "$nor") {
                 if (!Array.isArray(each))
                     throw new ParseStop("expected an array", at);
-                const rules = each.map((item, i) =>
-                    condition(item, `${at}/${i}`),
-                );
+                const rules = each.map((item, i) => {
+                    const rule = condition(item, `${at}/${i}`);
+                    // `$nor` of a match-all matches nothing
+                    if (key === "$nor" && isEmpty(rule))
+                        throw new ParseStop(CONSTANT_FALSE, `${at}/${i}`);
+                    return rule;
+                });
                 // `$nor` of one condition is that condition negated
                 parts.push(
                     key !== "$nor"
                         ? groupOf(key.slice(1), rules)
                         : rules.length === 1
-                          ? negated(rules[0] as ParsedNode)
+                          ? negated(rules[0] as ParsedNode, at)
                           : groupOf("or", rules, true),
                 );
             } else if (key === "$expr") {
@@ -144,9 +151,10 @@ export function parseMongoDb(query: unknown): ParseResult {
             }
         }
         // one key a node, several joined by and; an empty document matches everything
-        return parts.length === 1
-            ? (parts[0] as ParsedNode)
-            : groupOf("and", parts);
+        const joined = groupOf("and", parts);
+        return joined.rules.length === 1
+            ? (joined.rules[0] as ParsedNode)
+            : joined;
     };
     return parsing(() => condition(query, ""));
 }

@@ -5,6 +5,11 @@ export type {
     CombinatorProps,
     CombinatorSlots,
 } from "./components/combinator";
+export type {
+    EmptyProps,
+    EmptySlots,
+    EmptyState,
+} from "./components/empty";
 export type { GroupProps, GroupSlots } from "./components/group";
 export type {
     HandleProps,

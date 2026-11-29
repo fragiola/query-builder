@@ -13,6 +13,8 @@ import { type Component, type ComponentOptions, defineComponent } from "vue";
 import { DropIndicator } from "../src/drag-and-drop";
 import {
     QueryBuilder,
+    useGroup,
+    useQueryBuilder,
     useRuleField,
     useRuleOperator,
     useRuleValue,
@@ -160,6 +162,24 @@ export const AppRule = view(
     },
 );
 
+/** The app's empty state: a message and an action (inside `QueryBuilder.Empty`). */
+export const AppEmpty = view(
+    "AppEmpty",
+    `<p>No rules. <button type="button" @click="add">Add rule</button></p>`,
+    {
+        setup() {
+            const { model } = useQueryBuilder();
+            const { state } = useGroup();
+            return {
+                add: () =>
+                    model.run("rule.add", {
+                        groupId: state.value.nodeId,
+                    }),
+            };
+        },
+    },
+);
+
 // a component's template names itself by its `name` (the recursion)
 export const AppGroup = view(
     "AppGroup",
@@ -171,9 +191,10 @@ export const AppGroup = view(
             <AppGroup v-if="child.type === 'group'" :node-id="child.id" />
             <AppRule v-else :node-id="child.id" />
         </QueryBuilder.Rules>
+        <QueryBuilder.Empty><AppEmpty /></QueryBuilder.Empty>
         <DropIndicator />
     </QueryBuilder.Group>`,
-    { props: ["nodeId"], components: { AppRule } },
+    { props: ["nodeId"], components: { AppRule, AppEmpty } },
 );
 
 export const App = view(

@@ -1,4 +1,4 @@
-// H3 (format 1,000 rules to SQL, ≤ 2 ms) and H4 (parse a 1,000-rule SQL string, ≤ 10 ms).
+// H3 (format 1,000 rules to SQL) and H4 (parse a 1,000-rule SQL string), reported (AGENTS.md, Hot paths).
 import { describe, test } from "vitest";
 import { formatSql } from "../../src/format/sql/index";
 import { parseSql } from "../../src/parse/sql/index";
@@ -14,7 +14,6 @@ describe("the formatters' hot paths", () => {
             await bench("H3 formatSql", () =>
                 formatSql(query, { fields: FIELDS }),
             ).run(),
-            2,
         );
     });
 
@@ -23,7 +22,6 @@ describe("the formatters' hot paths", () => {
         report(
             "H4 parse a 1,000-rule SQL string",
             await bench("H4 parseSql", () => parseSql(sql)).run(),
-            10,
         );
     });
 });

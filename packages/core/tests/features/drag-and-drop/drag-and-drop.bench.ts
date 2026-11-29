@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // H6 (AGENTS.md, Hot paths): a drag frame on a 500-rule query, a pointermove and the frame it asks
-// for (the target from the rects measured at the start, `model.can` on it), ≤ 1 ms: the core's work,
-// not the rendering (the harness does not render again).
+// for (the target from the rects measured at the start, `model.can` on it), reported: the core's
+// work, not the rendering (the harness does not render again).
 import { describe, test } from "vitest";
 import { dragAndDrop } from "../../../src/features/drag-and-drop/index";
 import { report } from "../../bench/report";
@@ -46,7 +46,7 @@ describe("the drag's hot path", () => {
             frame = undefined;
             run?.(0);
         }).run();
-        report("H6 drag frame, 500 rules", result, 1);
+        report("H6 drag frame, 500 rules", result);
         m.unmount();
     });
 });

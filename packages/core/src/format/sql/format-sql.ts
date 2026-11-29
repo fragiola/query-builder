@@ -187,7 +187,9 @@ export function formatSql(
                               : part.sql,
                       )
                       .join(` ${combinator} `)
-                : "1 = 1";
+                : combinator === "AND"
+                  ? "1 = 1"
+                  : "1 = 0";
             return {
                 sql: group.not ? `NOT (${text})` : text,
                 params: parts.flatMap((part) => part.params),

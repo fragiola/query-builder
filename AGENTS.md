@@ -200,7 +200,11 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   `unknown-combinator`); every parser returns `{ query, issues }` (`query` a document without ids,
   the model makes them; `null` with the issue that stopped it, `at` an offset or a JSON path). A
   number field's numeric strings are written as numbers; a `between`'s numeric bounds are sorted
-  unless `preserveOrder`; an empty group is its identity (`1 = 1`, `{}`, `true`/`false`). SQL and
+  unless `preserveOrder`; an empty group is its combinator's identity in every format: an empty
+  `and` is true (SQL `1 = 1`, MongoDB `{}`, JsonLogic and CEL `true`), an empty `or` is false (SQL
+  `1 = 0`, MongoDB `{ $nor: [{}] }`, the `$nor` of the match-all filter, JsonLogic and CEL `false`),
+  and a negated one is its group's negation (Epic #12 fixed SQL and MongoDB, which wrote an empty
+  `or` as match-all). SQL and
   CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
   `$eq`/`$ne`/…, text operators as escaped regexes (`^…` and `…$` anchored), `between` as
   `$gte`+`$lte`, `notBetween` as `$or` of `$lt`/`$gt`, a negated group as `$nor` (never `$not`,

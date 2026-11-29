@@ -83,9 +83,9 @@ age > 30 && (plan == "pro" || firstName.startsWith("O'Br"))
 Each format writes its own idioms: MongoDB a negated group as `$nor`, text operators as escaped,
 anchored regexes and a field compared with another field as `$expr`; JsonLogic only its standard
 operations, so any JsonLogic engine runs it; CEL method calls for text and double-quoted strings
-with CEL's escapes. An empty group matches every row in SQL (`1 = 1`) and every document in
-MongoDB (`{}`); in JsonLogic and CEL it is its combinator's identity, `true` for `and` and `false`
-for `or`.
+with CEL's escapes. An empty group is its combinator's identity in every format: an empty `and`
+matches everything (`1 = 1` in SQL, `{}` in MongoDB, `true` in JsonLogic and CEL) and an empty `or`
+matches nothing (`1 = 0`, `{ $nor: [{}] }`, `false`). A negated empty group is the opposite.
 
 <Example id="export-formats" />
 

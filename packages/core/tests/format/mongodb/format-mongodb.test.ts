@@ -70,6 +70,11 @@ describe("formatMongoDb", () => {
             $nor: [{}],
         });
         expect(mongo(group("and", [])).query).toEqual({});
+        // an empty `or` matches nothing: `$nor` of the match-all filter
+        expect(mongo(group("or", [])).query).toEqual({ $nor: [{}] });
+        expect(mongo(group("or", [], { not: true })).query).toEqual({
+            $nor: [{ $nor: [{}] }],
+        });
     });
 
     it("skips muted nodes, unknown fields, unknown operators and values that do not fit", () => {

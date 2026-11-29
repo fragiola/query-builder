@@ -18,7 +18,11 @@ import {
     type QueryDocumentJson,
 } from "@fragiola/query-builder";
 import { DropIndicator } from "../drag-and-drop/public-api";
-import { QUERY_BUILDER } from "../src/public-api";
+import {
+    injectGroup,
+    injectQueryBuilder,
+    QUERY_BUILDER,
+} from "../src/public-api";
 
 export const FIELDS: readonly FieldConfig[] = [
     // an empty name is invalid (D4: validation is data, never a block)
@@ -165,10 +169,26 @@ export class AppRule {
     protected readonly seen = seen;
 }
 
+/** The app's empty state: a message and an action (inside `*queryBuilderEmpty`). */
+@Component({
+    selector: "app-empty",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `{{ seen("AppEmpty") }}No rules. <button type="button" (click)="add()">Add rule</button>`,
+})
+export class AppEmpty {
+    private readonly qb = injectQueryBuilder();
+    private readonly group = injectGroup();
+    protected readonly seen = seen;
+
+    protected add() {
+        this.qb.model().run("rule.add", { groupId: this.group.state().nodeId });
+    }
+}
+
 @Component({
     selector: "app-group",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [QUERY_BUILDER, DropIndicator, AppRule],
+    imports: [QUERY_BUILDER, DropIndicator, AppRule, AppEmpty],
     template: `{{ seen("AppGroup") }}<div [queryBuilderGroup]="nodeId()" aria-label="Group">
         <button queryBuilderHandle aria-label="Group"></button>
         <button queryBuilderCombinator>Combinator</button>
@@ -182,6 +202,7 @@ export class AppRule {
                 }
             </div>
         </div>
+        <p *queryBuilderEmpty><app-empty /></p>
         <div *queryBuilderDropIndicator></div>
     </div>`,
 })

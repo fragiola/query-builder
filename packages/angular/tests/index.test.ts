@@ -18,6 +18,7 @@ const OWN = [
     "QUERY_BUILDER",
     "QueryBuilderChildTemplate",
     "QueryBuilderCombinator",
+    "QueryBuilderEmpty",
     "QueryBuilderField",
     "QueryBuilderGroup",
     "QueryBuilderHandle",

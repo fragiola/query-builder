@@ -12,6 +12,11 @@ export {
     QueryBuilderChildTemplate,
 } from "./lib/directives/child.directive";
 export { QueryBuilderCombinator } from "./lib/directives/combinator.directive";
+export {
+    type EmptyContext,
+    type EmptyState,
+    QueryBuilderEmpty,
+} from "./lib/directives/empty.directive";
 export { QueryBuilderField } from "./lib/directives/field.directive";
 export { QueryBuilderGroup } from "./lib/directives/group.directive";
 export {

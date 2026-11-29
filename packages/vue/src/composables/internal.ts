@@ -63,10 +63,14 @@ export function useNodeSnapshot<S extends object>(
     return computed((last?: readonly [PartAttributes, S]) => {
         const id = nodeId();
         store.version(id);
-        const attributes = engine.get("part-attributes-by", {
-            part,
-            nodeId: id,
-        });
+        // without the absent ones: `v-bind` of an `undefined` would hide what the app's own
+        // component sets (a switch's `role`)
+        const attributes: Record<string, string | number> = {};
+        for (const [name, value] of Object.entries(
+            engine.get("part-attributes-by", { part, nodeId: id }),
+        )) {
+            if (value !== undefined) attributes[name] = value;
+        }
         const picked = pick(context, id);
         const next = [
             last && same(last[0], attributes) ? last[0] : attributes,

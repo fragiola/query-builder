@@ -182,3 +182,15 @@ describe("a node taken out", () => {
         expect(operator.seen.current?.state.value.operators).toEqual([]);
     });
 });
+
+describe("the props of a control", () => {
+    it("hold no absent attribute, which `v-bind` would set over the app's own", async () => {
+        const model = modelOf();
+        const value = spy(() => useRuleValue("r3"));
+        inRoot(model, () => value.probe());
+        await flush();
+        const props = value.seen.current?.props.value ?? {};
+        expect(Object.values(props)).not.toContain(undefined);
+        expect("role" in props).toBe(false);
+    });
+});

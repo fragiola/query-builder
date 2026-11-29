@@ -47,5 +47,33 @@
         "parser": {
             "tailwindDirectives": true
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["**/*.vue"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noUnusedImports": "off",
+                        "noUnusedVariables": "off"
+                    },
+                    "style": {
+                        "useVueMultiWordComponentNames": "off",
+                        "useConst": "off",
+                        "useImportType": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["packages/vue/**", "examples/vue/**"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "useHookAtTopLevel": "off"
+                    }
+                }
+            }
+        }
+    ]
 }

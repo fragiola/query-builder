@@ -108,9 +108,17 @@ age > 30 && (plan == "pro" || firstName.startsWith("O'Br"))
 Each format writes its own idioms: MongoDB a negated group as `$nor`, text operators as escaped,
 anchored regexes and a field compared with another field as `$expr`; JsonLogic only its standard
 operations, so any JsonLogic engine runs it; CEL method calls for text and double-quoted strings
-with CEL's escapes. An empty group is its combinator's identity in every format: an empty `and`
-matches everything (`1 = 1` in SQL, `{}` in MongoDB, `true` in JsonLogic and CEL) and an empty `or`
-matches nothing (`1 = 0`, `{ $nor: [{}] }`, `false`). A negated empty group is the opposite.
+with CEL's escapes.
+
+### Empty groups are no condition
+
+A group with nothing to write (no rules yet, or every rule muted or skipped) is **no condition**: it
+is left out of its parent, whatever its combinator and whether it is negated. An unfinished `or`
+group inside an `and`, or a builder switched to `or` before its first rule, never empties the
+result: `and(age > 3, or())` is `"age" > ?` with `[3]`. When nothing is left at all, each format
+writes its match-all: `1 = 1` in SQL, `{}` in MongoDB, `true` in JsonLogic and CEL. An `in` or
+`notIn` rule with an empty list is an unfinished rule too: it is left out and listed in `skipped`
+as `invalid-value`. No format ever writes a constant false.
 
 <Example id="export-formats" />
 
@@ -123,7 +131,7 @@ node's id and the reason:
 | --- | --- |
 | `unknown-field` | its field is not in `fields` (or, compared with another field, that one is not) |
 | `unknown-operator` | the format has no form for its operator |
-| `invalid-value` | its value does not fit the operator (a `between` without two bounds) |
+| `invalid-value` | its value does not fit the operator (a `between` without two bounds, an `in` with an empty list) |
 | `unknown-combinator` | the format has no form for its group's combinator |
 
 ```ts
@@ -186,7 +194,10 @@ A keyword (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS`, `ESCAPE`) is a col
 quoted: `age > AND` is an issue, `"in" = 1` a rule on the field `in`.
 
 Parsers read a negation of a single rule as its opposite operator (`NOT age = 30` is
-`age != 30`) and `NOT ( … )` as a negated group. `parseSql` reads the placeholders of a
+`age != 30`) and `NOT ( … )` as a negated group. They read each format's match-all (`1 = 1`, `{}`,
+`true`) as the empty query, and leave it out inside a group, so what a formatter wrote for an empty
+query reads back. A constant false (`1 = 0`, `{ $nor: [{}] }`, `false`) has no document form: it is
+an issue, never read as an empty group. `parseSql` reads the placeholders of a
 parameterized clause from its `params` option, so `parseSql(sql, { params })` reads back what
 `formatSql` wrote.
 

@@ -202,12 +202,7 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   `unknown-combinator`); every parser returns `{ query, issues }` (`query` a document without ids,
   the model makes them; `null` with the issue that stopped it, `at` an offset or a JSON path). A
   number field's numeric strings are written as numbers; a `between`'s numeric bounds are sorted
-  unless `preserveOrder`; an empty group is its combinator's identity in every format: an empty
-  `and` is true (SQL `1 = 1`, MongoDB `{}`, JsonLogic and CEL `true`), an empty `or` is false (SQL
-  `1 = 0`, MongoDB `{ $nor: [{}] }`, the `$nor` of the match-all filter, JsonLogic and CEL `false`),
-  and a negated one is its group's negation (Epic #12 fixed SQL and MongoDB, which wrote an empty
-  `or` as match-all). SQL and
-  CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
+  unless `preserveOrder`. SQL and CEL parenthesize a group only among siblings, so a round trip keeps the text. MongoDB: comparisons
   `$eq`/`$ne`/…, text operators as escaped regexes (`^…` and `…$` anchored), `between` as
   `$gte`+`$lte`, `notBetween` as `$or` of `$lt`/`$gt`, a negated group as `$nor` (never `$not`,
   which takes one field's operators), a field value source as `$expr`. JsonLogic: standard
@@ -216,6 +211,20 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   method calls for text, `in` lists, double-quoted strings with CEL's escapes; a field that is not a
   CEL identifier (dotted selections allowed) is skipped. Parsers read a negation of a single rule as
   its opposite operator (`NOT a = 1` is `a != 1`), and `NOT ( … )` as a negated group.
+- **An empty group is no condition** (Epic #26, Issue #23; it replaces Epic #12's rule that an empty
+  group was its combinator's identity, an empty `or` false). A group with nothing to write (no
+  children, or every child muted or skipped) is left out of its parent in every format, negated or
+  not, whatever its combinator (`src/format/shared/walk.ts` drops it, so no formatter special-cases
+  it); when nothing is left at the root, the output is the format's match-all (SQL `1 = 1`, MongoDB
+  `{}`, JsonLogic and CEL `true`). An `in`/`notIn` rule with an empty list is the same case, an
+  unfinished rule: left out and reported `invalid-value`. No formatter writes a constant false. Why:
+  an empty builder is "no filter yet", and an unfinished `or` group inside an `and`, or a builder
+  switched to `or` before its first rule, matched nothing under the identity rule, emptying the
+  result. The parsers read each match-all back (`1 = 1`, `{}`, `true`: the empty query at the root,
+  left out inside a group, `src/parse/shared/nodes.ts`' `groupOf`); a constant false (`1 = 0`, a
+  `$nor` of `{}`, `false`, a negated match-all) has no document form and is an issue
+  (`a constant false has no query form`). Discarded: keeping the identity rule for `and` only (an
+  empty `or` would still be the odd case), and writing a negated empty group as false.
 - **Formats and parsers share code only among themselves** (Issue #4): `src/format/shared/walk.ts`
   and `src/parse/shared/nodes.ts` are chunks of their entries; neither imports a root module at run
   time.

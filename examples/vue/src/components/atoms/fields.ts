@@ -3,8 +3,8 @@
 // family) on a native `<input>`. `Input` is the bare control: inside a `Field.Root` it takes the
 // field's id (the label's `for`), and `v-model` binds its text (`modelValue` +
 // `update:modelValue`; `:value` and `@input` fall through as on any input). `Input.Template.Simple`
-// is a whole field: label, row, input, description and error. Only the input: the examples use no
-// `Textarea` nor `Numeric`.
+// is a whole field: label, row, input, description and error. `Textarea` is the multiline control
+// (React's `textarea.tsx`: the same classes, `min-h-control` added). The examples use no `Numeric`.
 
 import { defineComponent, h, mergeProps, type PropType } from "vue";
 import { field } from "#/components/families/field";
@@ -133,3 +133,46 @@ const Simple = defineComponent({
 
 /** The bare control, with the template attached: `<Input />`, `<Input.Template.Simple label="…" />`. */
 export const Input = Object.assign(InputControl, { Template: { Simple } });
+
+/**
+ * The bare multiline control (examples/react/src/components/atoms/fields/textarea.tsx): no box of
+ * its own, `rows` for its height; inside a `Field.Root` it takes the field's id. `v-model` binds
+ * its text; `:value` and `@input` fall through as on any textarea.
+ */
+export const Textarea = defineComponent({
+    name: "FieldTextarea",
+    inheritAttrs: false,
+    props: {
+        modelValue: { type: String, default: undefined },
+    },
+    emits: { "update:modelValue": (_value: string) => true },
+    setup(props, { attrs, emit }) {
+        const id = useFieldControlId();
+        return () =>
+            h(
+                "textarea",
+                mergeProps(
+                    { "data-slot": "textarea", id },
+                    props.modelValue === undefined
+                        ? {}
+                        : {
+                              value: props.modelValue,
+                              onInput: (event: Event) =>
+                                  emit(
+                                      "update:modelValue",
+                                      (event.target as HTMLTextAreaElement)
+                                          .value,
+                                  ),
+                          },
+                    attrs,
+                    {
+                        class: cn(
+                            field.control(),
+                            "min-h-control",
+                            attrs.class as string,
+                        ),
+                    },
+                ),
+            );
+    },
+});

@@ -18,7 +18,7 @@ each framework has a thin adapter.
 |---|---|---|---|
 | `packages/core` | `@fragiola/query-builder` | the query document (v1) and its JSON Schema, the model and its command bus (commands with JSON Schemas, `get`/`is` keys, middleware, events), the fields and operators configuration with datatype inference, validation as data, the engine (structure keyboard, focus, announcements as data, part attributes), the feature registry and `dragAndDrop()` on `/drag-and-drop`, and the formatters and parsers on their own subpaths | DOM only, zero runtime deps |
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
-| `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.8), the dev proxy, the docs and the repository's script tests | |
+| `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.9), the dev proxy, the docs and the repository's script tests | |
 
 Today `packages/core`, `packages/react`, `packages/vue`, `packages/angular`, `apps/playground`,
 `examples/shared`, `examples/react`, `examples/vue`, `examples/angular` and `site` exist.
@@ -129,7 +129,7 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   (a veto hides the indicator), a modifier for copy (`node.clone` + move) as an option.
 - **D12 www before npm.** The library registers on fragiola.com before any npm release (the
   user's decision; precedent `@fragiola/calendar` Epic #22). Site contract: `../www/CONTRACT.md`
-  **v1.8** (`CONTRACT_VERSION` `"1.8"`), dev port **5198**. Not now: `release.yml`, npm publishing,
+  **v1.9** (`CONTRACT_VERSION` `"1.9"` since Issue #28, Epic #29), dev port **5198**. Not now: `release.yml`, npm publishing,
   `npm trust`, `0.0.0` stubs.
 
 ### Decisions taken during implementation
@@ -555,8 +555,11 @@ Epic #9, Issue #8 (from Calendar's `site/`, contract v1.8 per `../www/CONTRACT.m
 `/query-builder/embed/<framework>/`, with its `manifest.json`), copies `site/docs`, writes `project.json`
 (`frameworks: ["react", "vue", "angular"]`) and `examples.json` (the three
 levels, the five themes with their CSS), then validates the output against the contract
-(`site/contract.ts`, the version read from `../www/CONTRACT.md` when checked out, pinned `1.8` in
-CI) and exits non-zero on any problem. `pnpm site:dev` serves the embed with hot reload on port 5198
+(`site/contract.ts`, the version read from `../www/CONTRACT.md` when checked out, pinned `1.9` in
+CI) and exits non-zero on any problem. Since Issue #28 (Epic #29) it targets v1.9, www's current
+revision: v1.9 adds the optional `project.json` `blocks` (a Blocks page) and a manifest example's
+`block`, which the query builder does not use, so a `/blocks` link is refused like `/create`
+("no page", tested). `pnpm site:dev` serves the embed with hot reload on port 5198
 behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<framework>/`.
 
 The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
@@ -616,7 +619,7 @@ work-count test (`pnpm test`, which guards the behaviour).
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
 | `pnpm e2e` | the Playwright suites of the playground and the examples apps |
-| `pnpm site:export --base /query-builder --out <dir>` | the site export (contract v1.8), self-validated |
+| `pnpm site:export --base /query-builder --out <dir>` | the site export (contract v1.9), self-validated |
 | `pnpm site:dev` | every framework's embed with hot reload on port 5198, under `/query-builder/embed/<framework>/`, for www in dev |
 
 ## CI

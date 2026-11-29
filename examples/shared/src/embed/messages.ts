@@ -1,5 +1,5 @@
 // From Calendar (fragiola/calendar, examples/shared/src/embed/messages.ts), same author and licence.
-// The messages between the embed and the site (contract v1.8, §5.2 and §5.4). Same origin: every
+// The messages between the embed and the site (contract v1.9, §5.2 and §5.4). Same origin: every
 // message is posted to, and only accepted from, `location.origin`.
 //
 //   ready    once, after the example's first render

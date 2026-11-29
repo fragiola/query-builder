@@ -20,8 +20,8 @@ each framework has a thin adapter.
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
 | `site` | `site`, private | the repository's script tests today; the site export (fragiola.com/query-builder, contract v1.8) and the docs from the React Epic | |
 
-Today `packages/core`, `packages/react` and `site` (its script tests and the generated command
-reference) exist.
+Today `packages/core`, `packages/react`, `apps/playground`, `examples/shared`, `examples/react` and
+`site` exist.
 
 ## Non-negotiable rules
 
@@ -293,6 +293,42 @@ that shadows a core one), with the core's subpaths mirrored (`/drag-and-drop` ad
 - **A press inside a handle starts a drag** (Issue #6): `dragAndDrop()` finds the handle with
   `closest`, so an icon inside it works (a fix in the core's `/drag-and-drop`, not the root).
 
+## Examples and the playground
+
+Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):
+
+- `examples/shared` (`examples-shared`, private, no framework): each example's metadata
+  (`src/meta/<slug>.ts`), the five themes (`light`, `dark`, `ide`, `paper`, `terminal`: values only,
+  the query builder's shape tokens `--qb-*`: gap, indent, group padding, branch lines' width, style
+  and elbow radius, handle size, drop indicator, combinator case), the embed protocol, the manifest
+  and loader generator, and every Playwright spec (smoke in every theme with axe, themes on computed
+  styles, iframe and messages, `examples/<slug>.spec.ts`), run against each framework's embed.
+  `COMPLETE_FRAMEWORKS` is React today.
+- `examples/react` (`examples-react`): the embed app (`?id=&theme=`), the fifteen examples
+  (`src/examples/<slug>/`, README), `_kit/` (the demo's fields and labels, its queries, the
+  announcements in words, the undo history, persistence: app policy as copyable code), Fragiola UI
+  vendored from the registry's default base (`scripts/vendor-fragiola.ts`, committed copies), and
+  the contract tests (`tests/examples.test.ts`: copyable imports, the code panel's files, the kit;
+  `tests/themes.test.ts`: tokens and no fixed colour). Dev port 5198.
+- `apps/playground` (`pnpm dev`, port 5173): every example rendered in place with the themes, the
+  dev-only scenarios (`src/scenarios/`: a 1,000-rule query) and the unstyled fixture
+  (`fixtures/bare/`) its suite drives: the structure's keyboard (D8), drag and drop, focus kept
+  while typing, axe, and H1 in a real browser.
+
+### Decisions taken in Issue #7
+
+- **No overlay promotion** (contract §5.4): no example opens a modal overlay (Fragiola UI's selects
+  are non-modal popups), so the embed never sends `overlay` and a frame is never promoted. An example
+  that adds a dialog ports `overlay-promotion.ts` from Calendar.
+- **A rule's element carries `palette-raised`**: Fragiola UI paints any `[data-invalid]` subtree in
+  its danger palette, and the core marks an invalid rule `data-invalid` (D9): the class keeps the
+  controls readable (axe), and the validation example shows the invalid state its own way.
+- **`layout: "flow"` is the default**: a query grows with its rules, so the frame takes its height.
+- **Each example carries its own controls** (a `controls.tsx` beside its `index.tsx`, or in it): an
+  example is copied as one folder, and `_kit/` holds no assembly (`tests/examples.test.ts`).
+- **The examples pin `@fragiola/primitives-react` 0.3.0**, the version the registry's default base
+  requires today, though younger than the 7-day rule: it is a first-party package of the ecosystem.
+
 ## Budgets
 
 Min + gzip, `size-budgets.json`, the gate of `pnpm size` (an entry counts with every chunk it
@@ -335,12 +371,13 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | command | does |
 |---|---|
 | `pnpm install` | install dependencies (pnpm 12.22.0, `packageManager`) |
+| `pnpm dev` | the playground (`apps/playground`, port 5173): every example in place, the scenarios and the fixtures |
 | `pnpm check` | Biome lint + format + assist (non-mutating), then `check:layout` and `check:commands` |
 | `pnpm check:commands` | builds the core, then `packages/core/scripts/generate-command-docs.ts --check`: fails when `site/docs/api/commands.mdx` drifts from the catalogue (`pnpm --filter @fragiola/query-builder generate:commands` rewrites it) |
 | `pnpm check:layout` | the source layout check (`scripts/check-layout.ts`, from Dockable): every tracked name kebab-case, a package's `src/` root holds only its entries |
 | `pnpm check:fix` | Biome check with auto-fix |
 | `pnpm typecheck` | `pnpm -r typecheck` (TypeScript 7, no emit; the type fixtures of `packages/core/tests/types/` included) |
-| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), and `site` (the repository's script tests) |
+| `pnpm test` | Vitest projects: `core` (node; jsdom per file with a docblock), `react` (jsdom: the contract, the render counts, the keyboard, drag and drop), `examples-shared` and `examples-react` (the metadata, the themes and their contrast, the examples' contract), `playground`, and `site` (the repository's script tests) |
 | `pnpm bench` | the hot paths' benches (`packages/core/tests/**/*.bench.ts`): each median against its target |
 | `pnpm build` | `pnpm -r build` (tsdown), then `scripts/check-dts.ts` (no `any` in the built declarations) and `scripts/check-bundle.ts` (the bundle guard: the root carries no subpath's code, a subpath no other's, by source maps) |
 | `pnpm size` | the size budgets of `size-budgets.json` (a gate) and every built file's size: after `pnpm build` |
@@ -366,8 +403,7 @@ and examples react; `packages/vue` or `examples/vue`: examples vue; `packages/an
 `examples/angular`: examples angular; any other path, and a manual run: every suite. It is an
 allow-list of what may skip; the diff uses `--no-renames`. **E2E (playground)** and **E2E (examples
 <framework>)** run in `mcr.microsoft.com/playwright:v<version>-noble` (`--user 1001`), its tag the
-version of `@playwright/test` the apps pin (1.65.1 planned until the React Epic pins it), with no
-browser install. **Site export** runs `pnpm site:export --base /query-builder --out
+version of `@playwright/test` the apps pin (1.65.1), with no browser install. **Site export** runs `pnpm site:export --base /query-builder --out
 "$RUNNER_TEMP/site-export"` once `site/export.ts` exists. `site/tests/ci-workflow.test.ts` checks the
 jobs, the Checks steps, the trigger and its skip, and that every other job skips a push. Pushing a
 change under `.github/workflows/` needs a token with the `workflow` scope, or a push over SSH.
@@ -383,6 +419,10 @@ packages/core/      @fragiola/query-builder   src/<domain>/ (document, config, c
                                               (features/drag-and-drop, format/<format>, parse/<format>);
                                               tests/ mirroring src/, tests/types/ (type fixtures), tests/guard.test.ts,
                                               *.bench.ts beside the tests of their hot path
+apps/playground/    playground (private)      src/ (the shell, scenarios/), fixtures/bare/, e2e/
+examples/shared/    examples-shared (private) src/meta/, src/themes/, src/embed/, scripts/, e2e/, tests/
+examples/react/     examples-react (private)  src/examples/<slug>/ and _kit/, src/components/ (vendored Fragiola UI),
+                                              src/embed/, scripts/vendor-fragiola.ts, tests/
 site/               site                      tests/ (the script tests: layout, e2e selection, CI workflow, size gate,
                                               bundle guard, package check); docs/api/commands.mdx (generated)
 scripts/                                      check-layout, check-dts, check-bundle, check-package, e2e-suites,

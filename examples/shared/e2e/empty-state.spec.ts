@@ -50,7 +50,9 @@ for (const example of EXAMPLES) {
         await expect(empty).toBeVisible();
         // beside the list, never in it
         await expect(
-            part(stage, "rules", root).locator('[data-query-builder-part="empty"]'),
+            part(stage, "rules", root).locator(
+                '[data-query-builder-part="empty"]',
+            ),
         ).toHaveCount(0);
         expect(await axeViolations(page)).toEqual([]);
         await empty.getByRole("button", { name: "Add rule" }).click();

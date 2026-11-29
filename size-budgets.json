@@ -1,0 +1,95 @@
+{
+    "$comment": "The min + gzip budget of every entry (bytes; 1 KB = 1024 B), checked by `pnpm size` after `pnpm build` (scripts/size-report.ts): an entry counts with every chunk it imports, less what `over` brings. A budget is never raised to let a change pass without a decision recorded in AGENTS.md. `pending` names what builds an entry not built yet.",
+    "budgets": [
+        {
+            "name": "core root",
+            "entry": "packages/core/dist/index.js",
+            "maxBytes": 7168
+        },
+        {
+            "name": "core /command-descriptions",
+            "entry": "packages/core/dist/command-descriptions.js",
+            "maxBytes": 1024
+        },
+        {
+            "name": "core /format/sql",
+            "entry": "packages/core/dist/format-sql.js",
+            "maxBytes": 2048
+        },
+        {
+            "name": "core /format/mongodb",
+            "entry": "packages/core/dist/format-mongodb.js",
+            "maxBytes": 1536
+        },
+        {
+            "name": "core /format/jsonlogic",
+            "entry": "packages/core/dist/format-jsonlogic.js",
+            "maxBytes": 1536
+        },
+        {
+            "name": "core /format/cel",
+            "entry": "packages/core/dist/format-cel.js",
+            "maxBytes": 1536
+        },
+        {
+            "name": "core /parse/sql",
+            "entry": "packages/core/dist/parse-sql.js",
+            "maxBytes": 4096
+        },
+        {
+            "name": "core /parse/jsonlogic",
+            "entry": "packages/core/dist/parse-jsonlogic.js",
+            "maxBytes": 1536
+        },
+        {
+            "name": "core /parse/mongodb",
+            "entry": "packages/core/dist/parse-mongodb.js",
+            "maxBytes": 1536
+        },
+        {
+            "name": "core /drag-and-drop",
+            "entry": "packages/core/dist/drag-and-drop.js",
+            "over": "packages/core/dist/index.js",
+            "maxBytes": 2560
+        },
+        {
+            "name": "react root",
+            "entry": "packages/react/dist/index.js",
+            "maxBytes": 4096,
+            "pending": "the React Epic (#9)"
+        },
+        {
+            "name": "react /drag-and-drop",
+            "entry": "packages/react/dist/drag-and-drop.js",
+            "over": "packages/react/dist/index.js",
+            "maxBytes": 1024,
+            "pending": "the React Epic (#9)"
+        },
+        {
+            "name": "vue root",
+            "entry": "packages/vue/dist/index.js",
+            "maxBytes": 5120,
+            "pending": "the Vue Epic (#12)"
+        },
+        {
+            "name": "vue /drag-and-drop",
+            "entry": "packages/vue/dist/drag-and-drop.js",
+            "over": "packages/vue/dist/index.js",
+            "maxBytes": 1024,
+            "pending": "the Vue Epic (#12)"
+        },
+        {
+            "name": "angular root",
+            "entry": "packages/angular/dist/fesm2022/fragiola-query-builder-angular.mjs",
+            "maxBytes": 7168,
+            "pending": "the Angular Epic (#15)"
+        },
+        {
+            "name": "angular /drag-and-drop",
+            "entry": "packages/angular/dist/fesm2022/fragiola-query-builder-angular-drag-and-drop.mjs",
+            "over": "packages/angular/dist/fesm2022/fragiola-query-builder-angular.mjs",
+            "maxBytes": 1024,
+            "pending": "the Angular Epic (#15)"
+        }
+    ]
+}

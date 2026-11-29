@@ -37,7 +37,7 @@ const KINDS = ["str", "id", "num", "param", "word", "op"] as const;
 /** The token pattern: a string (MySQL's with backslash escapes), a quoted identifier, … */
 const tokenPattern = (mysql: boolean) =>
     new RegExp(
-        `\\s*(?:(?<str>'(?:[^'${mysql ? "\\\\" : ""}]|''${mysql ? "|\\\\[^]" : ""})*')|(?<id>"(?:[^"]|"")*"|\`(?:[^\`]|\`\`)*\`|\\[(?:[^\\]]|\\]\\])*\\])|(?<num>-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)|(?<param>\\?|[$@:]\\w+)|(?<word>[A-Za-z_][\\w.]*)|(?<op><>|!=|<=|>=|[=<>(),]))`,
+        `\\s*(?:(?<str>'(?:[^'${mysql ? "\\\\" : ""}]|''${mysql ? "|\\\\[\\s\\S]" : ""})*')|(?<id>"(?:[^"]|"")*"|\`(?:[^\`]|\`\`)*\`|\\[(?:[^\\]]|\\]\\])*\\])|(?<num>-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)|(?<param>\\?|[$@:]\\w+)|(?<word>[A-Za-z_][\\w.]*)|(?<op><>|!=|<=|>=|[=<>(),]))`,
         "iy",
     );
 
@@ -74,7 +74,7 @@ export function parseSql(
 ): ParseResult {
     return parsing(() => {
         // a SELECT … WHERE prefix: the clause starts after the WHERE (blanked, so offsets hold)
-        const where = /^\s*select\b[^]*?\bwhere\b/i.exec(sql)?.[0] ?? "";
+        const where = /^\s*select\b[\s\S]*?\bwhere\b/i.exec(sql)?.[0] ?? "";
         const tokens = tokensOf(
             " ".repeat(where.length) + sql.slice(where.length),
             options.dialect === "mysql",
@@ -101,7 +101,7 @@ export function parseSql(
             token.text
                 .slice(1, -1)
                 .replace(
-                    options.dialect === "mysql" ? /''|\\([^])/g : /''/g,
+                    options.dialect === "mysql" ? /''|\\([\s\S])/g : /''/g,
                     (pair: string, char?: string) =>
                         pair === "''"
                             ? "'"
@@ -173,14 +173,14 @@ export function parseSql(
         /** A LIKE pattern as an operator and a value: its wildcards only at the ends. */
         const like = (
             pattern: string,
-            escape: string | undefined,
+            escapeChar: string | undefined,
             not: boolean,
         ) => {
             const parts: string[] = [];
             let text = "";
             for (let k = 0; k < pattern.length; k++) {
                 const char = pattern[k] as string;
-                if (char === escape) text += pattern[++k] ?? "";
+                if (char === escapeChar) text += pattern[++k] ?? "";
                 else if (char === "%" || char === "_") {
                     parts.push(text, char);
                     text = "";
@@ -223,12 +223,12 @@ export function parseSql(
             if (accept("LIKE")) {
                 patternAt = peek()?.at ?? sql.length;
                 const pattern = value();
-                const escape = accept("ESCAPE") ? value().value : undefined;
+                const escapeChar = accept("ESCAPE") ? value().value : undefined;
                 if (typeof pattern.value !== "string" || pattern.field)
                     return stop("expected a pattern");
                 const [operator, text] = like(
                     pattern.value,
-                    typeof escape === "string" ? escape : undefined,
+                    typeof escapeChar === "string" ? escapeChar : undefined,
                     not,
                 );
                 return ruleOf(name, operator, text);

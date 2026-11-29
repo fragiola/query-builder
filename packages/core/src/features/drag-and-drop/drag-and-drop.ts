@@ -98,8 +98,8 @@ export function dragAndDrop(
             /** Points the drag at a target (none: null), telling the view and the app when it changed. */
             const update = (
                 to: Placement | null,
-                targetId: string | null = to && to.groupId,
-                position: DropPosition | null = to && "inside",
+                targetId: string | null = to ? to.groupId : null,
+                position: DropPosition | null = to ? "inside" : null,
             ) => {
                 if (
                     !drag ||

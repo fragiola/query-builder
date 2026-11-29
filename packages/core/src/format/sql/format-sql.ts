@@ -107,7 +107,7 @@ export function formatSql(
         ({ rule, value, other }) => {
             const params: JsonValue[] = [];
             /** A value as a parameter's NUL (or, inline, a literal). */
-            const valueOf = (each: JsonValue): string | undefined => {
+            const written = (each: JsonValue): string | undefined => {
                 const text = literal(each);
                 if (text === undefined || options.inline) return text;
                 params.push(each);
@@ -117,7 +117,7 @@ export function formatSql(
             if (`${rule.field}${other ?? ""}`.includes("\0")) return undefined;
             const field = id(rule.field);
             const side = (each: JsonValue) =>
-                other === undefined ? valueOf(each) : id(String(each));
+                other === undefined ? written(each) : id(String(each));
             const op = rule.operator;
             const not = /^not/.test(op) ? "NOT " : "";
             let sql: string | undefined;
@@ -129,7 +129,7 @@ export function formatSql(
                 const pattern =
                     other === undefined &&
                     (typeof value === "string" || typeof value === "number")
-                        ? valueOf(
+                        ? written(
                               `${like[0]}${String(value).replace(/[!%_[]/g, "!$&")}${like[1]}`,
                           )
                         : undefined;

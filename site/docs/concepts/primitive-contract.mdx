@@ -1,0 +1,140 @@
+---
+title: The primitive contract
+description: What every QueryBuilder part accepts and guarantees (its element, ref, handlers, class, style and data attributes), so each one composes the same way.
+---
+
+Every part of `QueryBuilder.*`, and `DropIndicator` from `/drag-and-drop`, follows one contract,
+the same in every Fragiola library. Learn it once and every part composes the same way with your
+components, your styling and your tests.
+
+## What a part accepts
+
+| prop | what it does |
+| --- | --- |
+| `render` | replaces the element: an element whose props are merged with the part's (`render={<section />}`), or `(props, state) => element`. Never `asChild` |
+| `ref` | a plain prop, merged with the part's own ref (the engine needs the element) |
+| `className` | a string, or a function of the part's state returning one |
+| `style` | an object, or a function of the part's state returning one; the part's structural keys win |
+| event handlers | composed: the part's runs first, then yours |
+| any other DOM prop | passed to the element (`aria-label`, `id`, `data-*`, …) |
+
+```tsx
+<QueryBuilder.Rule
+    nodeId={child.id}
+    className={(state) => (state.invalid ? "rule rule-invalid" : "rule")}
+    style={(state) => ({ opacity: state.muted ? 0.5 : 1 })}
+    onDoubleClick={() => openDetails(child.id)}
+>
+    {/* … */}
+</QueryBuilder.Rule>
+```
+
+A `render` function receives the props to spread (attributes, handlers and a callback `ref`) and
+the part's state, so the combinator's label can come from its state:
+
+```tsx
+<QueryBuilder.Combinator
+    render={(props, state) => (
+        <button {...props} className="combinator">
+            {COMBINATOR_LABELS[state.combinator]}
+        </button>
+    )}
+/>
+```
+
+A part renders no text, sets no `aria-label` and adds no class name: the words, the names and
+the styles are yours.
+
+## Each part's state
+
+The state is what `className`, `style` and `render` receive:
+
+| part | state |
+| --- | --- |
+| `Root` | `dragging` |
+| `Group` | `nodeId`, `path`, `level`, `combinator`, `not`, `disabled`, `muted`, `invalid` |
+| `Rules` | `nodeId` (the group), `empty`, `dropTarget` |
+| item (`Rules`' `item`) | `id`, `type` |
+| `Rule` | `nodeId`, `path`, `disabled`, `muted`, `invalid` |
+| `Handle` | `nodeId`, `tabStop`, `disabled`, `dragging` |
+| `Combinator` | `combinator`, `combinators`, `disabled` |
+| `Not` | `not`, `disabled` |
+| `DropIndicator` | `position` (`before`, `after`, `inside`), `copy` |
+
+`useGroup` and `useRule` give the same state with the element's attributes, for a group or a rule
+you render without the primitive.
+
+## Part attributes
+
+Every element carries `data-query-builder-part`, naming the part. Every part of a node carries
+`data-node-id`; a group and a rule also carry `data-query-builder-path`, the node's place from the
+root (`/` for the root, `/0/2` for the root's first child's third). They are what styles, tests
+and your own scripts select:
+
+| part | element | role and ARIA | attributes |
+| --- | --- | --- | --- |
+| `root` | `div` | | `data-dragging` |
+| `group` | `div` | `role="group"` | `data-query-builder-path`, `data-node-id`, `data-disabled`, `data-muted`, `data-invalid`, `data-not`, `data-dragging` |
+| `rules` | `div` | `role="list"` | `data-node-id`, `data-empty`, `data-drop-target` |
+| `item` | `div` | `role="listitem"` | `data-node-id` |
+| `rule` | `div` | | `data-query-builder-path`, `data-node-id`, `data-disabled`, `data-muted`, `data-invalid`, `data-dragging` |
+| `handle` | `button` | `tabindex` 0 or -1 | `data-node-id`, `data-disabled`, `data-dragging` |
+| `combinator` | `button`, or your element | | `data-node-id`, `data-disabled` |
+| `not` | `button` | `aria-pressed` | `data-node-id`, `data-disabled` |
+| `field`, `operator`, `value-source` | your element | | `data-node-id`, `data-disabled` |
+| `value` | your element | `aria-invalid` | `data-node-id`, `data-disabled` |
+| `drop-indicator` | `div` | `aria-hidden` | `data-node-id`, `data-position`, `data-copy` |
+
+The control parts (`field`, `operator`, `value-source`, `value`, and `combinator` through
+`useGroupCombinator`) are the attributes in the hook's `props`, on the element you render. While
+a node is dragged, `data-dragging` is on each of its parts but its list and items.
+
+## Boolean state is present or absent
+
+A boolean attribute is there (with an empty value) or not there at all, never `"false"`, so
+`[data-disabled]` is the whole selector:
+
+| attribute | on | when |
+| --- | --- | --- |
+| `data-disabled` | a node's parts but its list and items | the node or a group above it is locked |
+| `data-muted` | `group`, `rule` | the node or a group above it is muted |
+| `data-invalid` | `group`, `rule` | its own validation fails |
+| `data-not` | `group` | the group is negated |
+| `data-empty` | `rules` | the group has no children |
+| `data-dragging` | `root`, and the dragged node's parts | a drag is under way (with `dragAndDrop()`) |
+| `data-drop-target` | `rules` | a drop would land in this group |
+| `data-copy` | `drop-indicator` | the drop would copy |
+
+`data-position` is the one valued attribute: `before`, `after` or `inside`.
+
+```css
+[data-query-builder-part="group"][data-not] > .group-header { text-decoration: underline; }
+[data-query-builder-part="rule"][data-muted] { opacity: 0.5; }
+[data-query-builder-part="rules"][data-drop-target] { outline: 2px dashed currentColor; }
+[data-query-builder-part="drop-indicator"][data-position="before"] { inset-block-start: -2px; }
+```
+
+The ARIA state (`aria-pressed`, `aria-invalid`, `disabled`) is on the element too, so a style may
+select it instead; either way the look follows the state.
+
+## Your own element for a node
+
+A group or a rule you render without the primitive takes its attributes from `useGroup` or
+`useRule`, spread on your element:
+
+```tsx
+import { useRule } from "@fragiola/query-builder-react";
+
+function RuleCard({ nodeId, children }: { nodeId: string; children: React.ReactNode }) {
+    const { state, props } = useRule(nodeId);
+    return (
+        <article {...props} aria-label={state.invalid ? "Invalid rule" : "Rule"}>
+            {children}
+        </article>
+    );
+}
+```
+
+The primitive also gives the controls inside it their rule, so with your own element, pass the
+id to each control hook (`useRuleValue(nodeId)`). [Rule](/docs/api/rule), [Group](/docs/api/group)
+and [Hooks](/docs/api/hooks) list every prop.

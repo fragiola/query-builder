@@ -1,0 +1,199 @@
+---
+title: Formatters and parsers
+description: The signature, the options and the result of formatSql, formatMongoDb, formatJsonLogic, formatCel, parseSql, parseJsonLogic and parseMongoDb.
+---
+
+Each formatter and parser is a pure function on its own subpath of `@fragiola/query-builder`,
+re-exported on the same subpath of `@fragiola/query-builder-react`. They need no model, so they run
+on a server. How to use them is in [Formatting and parsing](/docs/guides/formatting-and-parsing)
+and [SQL safety](/docs/guides/sql-safety).
+
+| subpath | exports |
+| --- | --- |
+| `/format/sql` | `formatSql`, `FormatSqlOptions`, `FormatSqlResult`, `SqlDialect`, `SqlPlaceholder` |
+| `/format/mongodb` | `formatMongoDb`, `FormatMongoDbOptions`, `FormatMongoDbResult`, `MongoQuery` |
+| `/format/jsonlogic` | `formatJsonLogic`, `FormatJsonLogicOptions`, `FormatJsonLogicResult`, `JsonLogic` |
+| `/format/cel` | `formatCel`, `FormatCelOptions`, `FormatCelResult` |
+| `/parse/sql` | `parseSql`, `ParseSqlOptions` |
+| `/parse/jsonlogic` | `parseJsonLogic` |
+| `/parse/mongodb` | `parseMongoDb` |
+
+Every format subpath also exports `FormatOptions`, `Skipped` and `SkipReason`; every parse
+subpath `ParseResult` and `ParseIssue`.
+
+## What every formatter shares
+
+A formatter takes the document or its root group (`QueryDocument | Group`) and options extending
+`FormatOptions`:
+
+| option | type | description |
+| --- | --- | --- |
+| `fields` | `readonly FieldConfig[]` | only these fields are written, and their datatypes type the values (a number field's numeric strings become numbers); without it every field is written |
+
+Its result carries `skipped: Skipped[]`, the nodes it left out, each `{ nodeId, reason }`, the
+`SkipReason` one of `unknown-field`, `unknown-operator`, `invalid-value` and
+`unknown-combinator`. Muted nodes are left out without a `skipped` entry. A formatter never
+throws.
+
+## `formatSql`
+
+```ts
+function formatSql(query: QueryDocument | Group, options: FormatSqlOptions): FormatSqlResult;
+```
+
+A SQL `WHERE` clause, parameterized by default.
+
+`FormatSqlOptions`:
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `fields` | `readonly FieldConfig[]` | required | only these fields are written: no other identifier reaches the SQL |
+| `dialect` | `SqlDialect` | `"ansi"` | `ansi`, `postgres`, `mysql`, `sqlite` or `mssql`: how identifiers are quoted and literals written |
+| `inline` | `boolean` | `false` | the values as escaped literals instead of parameters |
+| `placeholder` | `SqlPlaceholder` | `$1` for postgres, `@p1` for mssql, `?` otherwise | `"?"`, `"$1"`, `"@p1"` or `":p1"` |
+| `preserveOrder` | `boolean` | `false` | keep a `between`'s numeric bounds as written (default: sorted ascending) |
+
+`FormatSqlResult`:
+
+| field | type | description |
+| --- | --- | --- |
+| `sql` | `string` | the clause, without `WHERE` (`1 = 1` when nothing is left) |
+| `params` | `JsonValue[]` | the parameters in order: the first placeholder is `params[0]` (empty with `inline`) |
+| `skipped` | `Skipped[]` | the nodes left out |
+
+```ts
+formatSql(document, { fields, dialect: "mssql" });
+// { sql: "[age] > @p1 AND ([plan] = @p2 OR [firstName] LIKE @p3 ESCAPE '!')", params: [30, "pro", "O'Br!_%"], skipped: [] }
+```
+
+## `formatMongoDb`
+
+```ts
+function formatMongoDb(query: QueryDocument | Group, options: FormatMongoDbOptions): FormatMongoDbResult;
+```
+
+A MongoDB query document for `find`: `$and` and `$or` groups, a negated group as `$nor`,
+`$eq`/`$ne`/`$lt`/`$lte`/`$gt`/`$gte`/`$in`/`$nin`, text operators as escaped regexes (`^…` and
+`…$` anchored for starts and ends), `between` as `$gte` and `$lte`, `notBetween` as an `$or` of
+`$lt` and `$gt`, and a `field` value source as `$expr`.
+
+`FormatMongoDbOptions`:
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `fields` | `readonly FieldConfig[]` | every field | only these fields are written |
+| `preserveOrder` | `boolean` | `false` | keep a `between`'s numeric bounds as written |
+
+`FormatMongoDbResult`:
+
+| field | type | description |
+| --- | --- | --- |
+| `query` | `MongoQuery` | the filter (`{}` for an empty query): `{ readonly [key: string]: JsonValue }` |
+| `skipped` | `Skipped[]` | the nodes left out |
+
+## `formatJsonLogic`
+
+```ts
+function formatJsonLogic(query: QueryDocument | Group, options: FormatJsonLogicOptions): FormatJsonLogicResult;
+```
+
+A JsonLogic rule of standard operations only, so any JsonLogic engine runs it: `and`/`or`, `!` for
+a negation, `==`/`!=`/`<`/`<=`/`>`/`>=`, `in` for a substring and for a list's membership, `substr`
+compared for starts and ends, the three-argument `<=` for between, a field as `{ "var": name }`.
+
+`FormatJsonLogicOptions`:
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `fields` | `readonly FieldConfig[]` | every field | only these fields are written |
+| `preserveOrder` | `boolean` | `false` | keep a `between`'s numeric bounds as written |
+
+`FormatJsonLogicResult`:
+
+| field | type | description |
+| --- | --- | --- |
+| `logic` | `JsonLogic` | the rule: an object of one operation, or `true`/`false` for an empty group |
+| `skipped` | `Skipped[]` | the nodes left out |
+
+## `formatCel`
+
+```ts
+function formatCel(query: QueryDocument | Group, options: FormatCelOptions): FormatCelResult;
+```
+
+A CEL expression: `&&` and `||`, `!( … )` for a negated group, comparisons, `contains`,
+`startsWith` and `endsWith` calls, `in` lists, strings in double quotes with CEL's escapes. A
+field whose name is not a CEL identifier (dotted selections such as `user.age` allowed) is
+skipped as `unknown-field`.
+
+`FormatCelOptions`:
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `fields` | `readonly FieldConfig[]` | every field | only these fields are written |
+| `preserveOrder` | `boolean` | `false` | keep a `between`'s numeric bounds as written |
+
+`FormatCelResult`:
+
+| field | type | description |
+| --- | --- | --- |
+| `cel` | `string` | the expression (`true`/`false` for an empty group) |
+| `skipped` | `Skipped[]` | the nodes left out |
+
+## What every parser shares
+
+A parser returns a `ParseResult`:
+
+| field | type | description |
+| --- | --- | --- |
+| `query` | `QueryDocumentJson \| null` | the document, without ids (the model makes them at load); `null` when an issue stopped the parse |
+| `issues` | `ParseIssue[]` | why the input could not be read |
+
+A `ParseIssue` is `{ message, at }`, `at` a character offset (`number`) in SQL or a JSON path
+(`string`) in JsonLogic and MongoDB. Nesting deeper than the stack is an issue too
+(`nested too deeply`). A parser never throws. It reads a negated single rule as its opposite
+operator (`NOT a = 1` is `a != 1`) and a negated group as a group with `not: true`.
+
+## `parseSql`
+
+```ts
+function parseSql(sql: string, options?: ParseSqlOptions): ParseResult;
+```
+
+A SQL `WHERE` clause (a `SELECT … WHERE` prefix is skipped): `AND`, `OR` and `NOT` (`NOT` binds
+tighter than `AND`, `AND` than `OR`), parentheses, comparisons, `[NOT] LIKE … [ESCAPE …]`,
+`[NOT] IN (…)`, `[NOT] BETWEEN … AND …`, `IS [NOT] NULL`, quoted identifiers of every dialect,
+string, number, boolean and null literals, and the placeholders `?`, `$1`, `@p1` and `:p1`.
+
+`ParseSqlOptions`:
+
+| option | type | default | description |
+| --- | --- | --- | --- |
+| `dialect` | `"ansi" \| "postgres" \| "mysql" \| "sqlite" \| "mssql"` | the standard | `mysql` reads a backslash in a string as an escape; the others only `''` |
+| `params` | `readonly JsonValue[]` | | the placeholders' values, in order (`?`, `$1` and `:p1` are `params[0]`) |
+
+```ts
+parseSql("SELECT * FROM members WHERE age > ? AND plan IN ('pro', 'team')", { params: [30] });
+// { query: { version: 1, query: { type: "group", combinator: "and", rules: [
+//     { type: "rule", field: "age", operator: ">", value: 30 },
+//     { type: "rule", field: "plan", operator: "in", value: ["pro", "team"] } ] } }, issues: [] }
+```
+
+## `parseJsonLogic`
+
+```ts
+function parseJsonLogic(logic: unknown): ParseResult;
+```
+
+A JsonLogic rule, as `formatJsonLogic` writes it: the parsed JSON, not its text (`JSON.parse` it
+first). `true` and `false` are empty `and` and `or` groups.
+
+## `parseMongoDb`
+
+```ts
+function parseMongoDb(query: unknown): ParseResult;
+```
+
+A MongoDB filter, as `formatMongoDb` writes it: `$and`, `$or`, `$nor`, the comparison operators,
+`$in`/`$nin`, escaped regexes for the text operators and `$expr` for a field compared with
+another field. Pass the parsed object (the `find` filter), not its text.

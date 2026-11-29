@@ -1,0 +1,124 @@
+---
+title: SQL safety
+description: formatSql writes a parameterized WHERE clause by default, quotes identifiers per dialect, writes only your fields and escapes LIKE patterns.
+---
+
+A query builder hands the user the pieces of a `WHERE` clause, so what reaches the database must
+be safe whatever they type. `formatSql` is built for that: it returns `{ sql, params }`, a
+**parameterized** clause and its values, so a value never becomes SQL text. Running it, and
+everything around it (the `SELECT`, the table, the permissions), stays **yours**.
+
+```ts title="where.ts"
+import type { FieldConfig, QueryDocument } from "@fragiola/query-builder";
+import { formatSql } from "@fragiola/query-builder/format/sql";
+
+const fields: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+    { name: "plan", datatype: "select", values: [{ value: "pro" }, { value: "team" }] },
+];
+
+export function where(document: QueryDocument) {
+    const { sql, params, skipped } = formatSql(document, { fields, dialect: "postgres" });
+    return { text: `SELECT * FROM members WHERE ${sql}`, values: params, skipped };
+}
+```
+
+For a query `age > 30 AND (plan = "pro" OR firstName starts with "O'Br_")`:
+
+```text
+"age" > $1 AND ("plan" = $2 OR "firstName" LIKE $3 ESCAPE '!')
+```
+
+```json title="params"
+[30, "pro", "O'Br!_%"]
+```
+
+Hand `text` and `values` to your driver (`pg`'s `client.query(text, values)`, `mysql2`'s
+`execute`, …): the driver sends the values apart from the statement, so a quote, a semicolon or a
+comment in a value is only data.
+
+<Example id="export-sql" />
+
+## Parameters and placeholders
+
+Each value is a placeholder in the dialect's style, numbered in order, and `params[0]` is the
+first one's value:
+
+| `dialect` | default `placeholder` | identifiers |
+| --- | --- | --- |
+| `ansi` (the default) | `?` | `"name"` |
+| `postgres` | `$1`, `$2`, … | `"name"` |
+| `mysql` | `?` | `` `name` `` |
+| `sqlite` | `?` | `"name"` |
+| `mssql` | `@p1`, `@p2`, … | `[name]` |
+
+`placeholder` picks another style: `"?"`, `"$1"`, `"@p1"` or `":p1"` (named, `:p1` is
+`params[0]`). A list (`in`) is one placeholder per value, a `between` two.
+
+## Only your fields reach the SQL
+
+`fields` is required by `formatSql`: it is the list of columns a user may query. A rule on any
+other field is left out of the SQL and reported in `skipped` as `unknown-field`, and a rule
+comparing with another field (a `field` value source) is left out when that field is not listed
+either. An unknown operator is skipped as `unknown-operator`. Nothing is thrown, so check
+`skipped` before running a query whose meaning would change without the missing rules:
+
+```ts
+const { sql, params, skipped } = formatSql(document, { fields });
+if (skipped.length > 0) throw new Error("the query names a field or an operator it may not use");
+```
+
+Identifiers are quoted per dialect, with the quote character doubled inside a name, so even a
+field name the app takes from elsewhere is never read as SQL.
+
+## `LIKE` patterns
+
+The text operators (`contains`, `startsWith`, `endsWith` and their negations) are `LIKE`
+patterns. The user's `%`, `_` and `[` are wildcards to `LIKE`, so they are escaped with `!`, and
+the clause says so with an `ESCAPE '!'` clause, the same in every dialect: `startsWith "O'Br_"` is
+`LIKE 'O''Br!_%' ESCAPE '!'`, which matches the five characters as typed, not `O'Br` and any
+character.
+
+## Inline values
+
+`inline: true` writes the values as escaped literals instead, with `params` empty. It is an
+explicit opt-in, for showing a query or for a tool that takes no parameters; prefer parameters for
+anything that runs.
+
+```ts
+formatSql(document, { fields, dialect: "mysql", inline: true }).sql;
+// `age` > 30 AND (`plan` = 'pro' OR `firstName` LIKE 'O''Br!_%' ESCAPE '!')
+```
+
+Inline, a string's single quote is doubled. Backslashes depend on the server:
+
+- **MySQL** reads a backslash in a string as an escape, so the MySQL dialect doubles it
+  (`a\b` is `'a\\b'`).
+- **PostgreSQL** is assumed to run with `standard_conforming_strings = on`, its default since 9.1,
+  where a backslash is an ordinary character and is written as is. A server with it off reads a
+  backslash as an escape: use parameters there.
+- The other dialects follow the standard: a quote doubled, nothing else.
+
+Booleans are `TRUE` and `FALSE` (`1` and `0` for SQL Server), `null` is `NULL`, and a value with no
+literal (an object, a number that is not finite) is skipped as `invalid-value`.
+
+Parameterized mode, the default, is safe whatever the server's settings.
+
+## Never concatenate user input
+
+`formatSql` keeps the `WHERE` clause safe; the rest of the statement is your code. Never build it
+from strings the user controls: a table or a column chosen in the interface comes from your own
+list, an `ORDER BY` from your own allowed names, and a value from `params`.
+
+```ts
+// no: a value pasted into the statement
+const unsafe = `SELECT * FROM members WHERE plan = '${plan}'`;
+
+// yes: the query builder's clause, and its values as parameters
+const { sql, params } = formatSql(document, { fields, dialect: "postgres" });
+await client.query(`SELECT * FROM members WHERE ${sql}`, params);
+```
+
+Reading SQL back is covered in [Formatting and parsing](/docs/guides/formatting-and-parsing):
+`parseSql(sql, { params })` reads a parameterized clause with its values.

@@ -18,7 +18,7 @@ each framework has a thin adapter.
 |---|---|---|---|
 | `packages/core` | `@fragiola/query-builder` | the query document (v1) and its JSON Schema, the model and its command bus (commands with JSON Schemas, `get`/`is` keys, middleware, events), the fields and operators configuration with datatype inference, validation as data, the engine (structure keyboard, focus, announcements as data, part attributes), the feature registry and `dragAndDrop()` on `/drag-and-drop`, and the formatters and parsers on their own subpaths | DOM only, zero runtime deps |
 | `packages/react`, `packages/vue`, `packages/angular` | `@fragiola/query-builder-react`, `-vue`, `-angular` | the primitives and part hooks over the core, the core re-exported (the React, Vue and Angular Epics) | the core (`workspace:*`, published as the exact version); the framework as a peer |
-| `site` | `site`, private | the repository's script tests today; the site export (fragiola.com/query-builder, contract v1.8) and the docs from the React Epic | |
+| `site` | `site`, private | the site export (fragiola.com/query-builder, contract v1.8), the dev proxy, the docs and the repository's script tests | |
 
 Today `packages/core`, `packages/react`, `apps/playground`, `examples/shared`, `examples/react` and
 `site` exist.
@@ -231,9 +231,8 @@ Recorded as the Epics land: what was decided, why, and what was left aside.
   Parsers answer nesting deeper than the stack with an issue (`nested too deeply`).
 - **The root has no byte to spare** (Epic #5): 7,168 of 7,168 B. The next change to the root's code
   pays for itself with a cut elsewhere, or comes with a budget decision here.
-- **Site export waits for the embed app** (Epic #5). The CI job exists from the first commit, but
-  its step runs only once `site/export.ts` exists (`hashFiles`): the contract needs an embed app per
-  framework, which the React Epic builds. `pnpm dev`, `site:export` and `site:dev` come with it.
+- **Site export waits for the embed app** (Epic #5). The CI job existed from the first commit, its
+  step running once `site/export.ts` exists (`hashFiles`): the React Epic (#9) brought it.
 
 ## The React adapter
 
@@ -329,6 +328,26 @@ Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#e
 - **The examples pin `@fragiola/primitives-react` 0.3.0**, the version the registry's default base
   requires today, though younger than the 7-day rule: it is a first-party package of the ecosystem.
 
+## The site export
+
+Epic #9, Issue #8 (from Calendar's `site/`, contract v1.8 per `../www/CONTRACT.md`):
+`pnpm site:export --base /query-builder --out <dir>` builds the packages and the React embed (under
+`/query-builder/embed/react/`, with its `manifest.json`), copies `site/docs`, writes `project.json`
+(`frameworks: ["react"]`: Vue and Angular join with their Epics) and `examples.json` (the three
+levels, the five themes with their CSS), then validates the output against the contract
+(`site/contract.ts`, the version read from `../www/CONTRACT.md` when checked out, pinned `1.8` in
+CI) and exits non-zero on any problem. `pnpm site:dev` serves the embed with hot reload on port 5198
+behind a small Node proxy (`site/dev-proxy.ts`) under `/query-builder/embed/<framework>/`.
+
+The docs (`site/docs`): getting started, concepts (the document, the commands, fields and
+datatypes, validation, controls, composition, the primitive contract, keyboard and accessibility,
+performance), guides (formatting and parsing, SQL safety, drag and drop, persistence and undo), the
+React primitives and hooks, and the core (model, commands — generated —, engine, JSON document,
+formats). `site/tests/contract.test.ts` validates the export in memory and the Epic's pages;
+`site/tests/docs-reference.test.ts` fails when an export, a prop, a state field, a model or engine
+key, a format function or an example is missing from its page. Not now: the registration in
+`../www/projects.json` (fragiola/www#98).
+
 ## Budgets
 
 Min + gzip, `size-budgets.json`, the gate of `pnpm size` (an entry counts with every chunk it
@@ -385,6 +404,8 @@ Each has a bench (`pnpm bench`, its median against the target) and a determinist
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
 | `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
 | `pnpm e2e` | the Playwright suites of the playground and the examples apps |
+| `pnpm site:export --base /query-builder --out <dir>` | the site export (contract v1.8), self-validated |
+| `pnpm site:dev` | the embed with hot reload on port 5198, under `/query-builder/embed/react/`, for www in dev |
 
 ## CI
 
@@ -423,7 +444,9 @@ apps/playground/    playground (private)      src/ (the shell, scenarios/), fixt
 examples/shared/    examples-shared (private) src/meta/, src/themes/, src/embed/, scripts/, e2e/, tests/
 examples/react/     examples-react (private)  src/examples/<slug>/ and _kit/, src/components/ (vendored Fragiola UI),
                                               src/embed/, scripts/vendor-fragiola.ts, tests/
-site/               site                      tests/ (the script tests: layout, e2e selection, CI workflow, size gate,
+site/               site                      export.ts, dev.ts, dev-proxy.ts, contract.ts, sources.ts, project.json,
+                                              examples.json, docs/ (the pages; api/commands.mdx generated),
+                                              tests/ (the script tests: layout, e2e selection, CI workflow, size gate,
                                               bundle guard, package check); docs/api/commands.mdx (generated)
 scripts/                                      check-layout, check-dts, check-bundle, check-package, e2e-suites,
                                               source-condition, built-files, size-report

@@ -1,0 +1,159 @@
+---
+title: Fields, operators and datatypes
+description: The fields a query may use, their datatypes and the operators, defaults and editors that follow from them, given to the model as options.
+---
+
+What a query may say is configuration, given to `createQueryBuilderModel` beside the document:
+the fields, the operators, the combinators and how deep groups may go. A field's `datatype`
+decides the rest: which operators it offers, the value a new rule starts with and the editor its
+value needs. The configuration never enters the document, so labels, validators and anything
+else you keep on a field stay yours.
+
+<Example id="field-types" />
+
+## Fields
+
+```ts
+import { createQueryBuilderModel, type FieldConfig } from "@fragiola/query-builder";
+
+type AppField = FieldConfig & { readonly label: string };
+
+const fields: readonly AppField[] = [
+    { name: "firstName", label: "First name", datatype: "text" },
+    { name: "age", label: "Age", datatype: "number", defaultValue: 18 },
+    { name: "isMember", label: "Member", datatype: "boolean" },
+    { name: "joined", label: "Joined", datatype: "date", operators: ["<", ">"] },
+    {
+        name: "country",
+        label: "Country",
+        datatype: "select",
+        values: [
+            { label: "Europe", options: [{ value: "pt", label: "Portugal" }, { value: "fr", label: "France" }] },
+            { label: "Americas", options: [{ value: "br", label: "Brazil" }, { value: "ca", label: "Canada" }] },
+        ],
+    },
+];
+
+const model = createQueryBuilderModel(document, { fields });
+```
+
+| key | what it does |
+| --- | --- |
+| `name` | what a rule's `field` holds |
+| `datatype` | `text`, `number`, `boolean`, `date` or `select` (default: `select` when it has `values`, else `text`) |
+| `operators` | the operators it allows, in the order a control lists them (default: its datatype's) |
+| `values` | a select's options, `{ value, … }`, or option groups `{ options, … }` |
+| `valueSources` | where its value may come from: `["value"]` (the default), or `["value", "field"]` |
+| `comparableFields` | the fields a `field` value source may name (default: every other field of its datatype) |
+| `defaultValue` | the value of a new rule on it (default: its datatype's) |
+| `validator` | checks a rule on it ([Validation](/docs/concepts/validation)) |
+
+Every other key is yours: a `label`, a placeholder, a unit, an icon. The package passes the field
+through untouched; an option keeps its own keys too (`label` above), and so does an option group.
+The order of `fields` is the order of the field control's options.
+
+## What each datatype gives
+
+| datatype | operators | default value | editor |
+| --- | --- | --- | --- |
+| `text` | `=`, `!=`, `contains`, `notContains`, `startsWith`, `notStartsWith`, `endsWith`, `notEndsWith`, `in`, `notIn`, `null`, `notNull` | `""` | `text` |
+| `number` | `=`, `!=`, `<`, `<=`, `>`, `>=`, `between`, `notBetween`, `in`, `notIn`, `null`, `notNull` | `0` | `number` |
+| `date` | `=`, `!=`, `<`, `<=`, `>`, `>=`, `between`, `notBetween`, `null`, `notNull` | `""` | `date` |
+| `boolean` | `=`, `null`, `notNull` | `false` | `checkbox` |
+| `select` | `=`, `!=`, `in`, `notIn`, `null`, `notNull` | its first option | `select` (`multiselect` for a list) |
+
+A field's own `operators` replace its datatype's list, and `rule.set-operator` refuses any operator
+not in it. A date is a string you choose the format of (an ISO date, `"2024-01-01"`, is what a
+native date input gives).
+
+## Arity: how many values an operator takes
+
+Each operator takes a number of values, its **arity**, and the value's shape follows it:
+
+| arity | operators | value | new value |
+| --- | --- | --- | --- |
+| `0` | `null`, `notNull` | `null` | `null` |
+| `1` | every other | one value | the field's default |
+| `2` | `between`, `notBetween` | two bounds | the default twice: `[0, 0]` |
+| `"n"` | `in`, `notIn` | a list | `[]` |
+
+Changing a rule's operator to one of another arity gives it a value of the new shape. The value
+control's state says the arity and the editor, so your control follows
+([Controls](/docs/concepts/controls)).
+
+## Your own operators
+
+`operators` in the options adds operators, or redefines a built-in one's arity. A name is any
+string; its arity, when you leave it out, is inferred from the name the way the built-ins' are
+(`…between` takes two, `in` and `notIn` a list, `null` and `notNull` none, else one). List the new
+operator on the fields that offer it:
+
+```ts
+const model = createQueryBuilderModel(document, {
+    operators: [{ name: "within", arity: 2 }, { name: "matches" }],
+    fields: [
+        { name: "distance", datatype: "number", operators: ["<", ">", "within"] },
+        { name: "email", datatype: "text", operators: ["=", "matches"] },
+    ],
+});
+```
+
+A formatter writes only the operators it knows: a rule with another one is left out of its output
+and reported in its `skipped` ([Formatting and parsing](/docs/guides/formatting-and-parsing)).
+
+## Typed names
+
+A registry type narrows every field, operator and combinator name, in the document, the
+payloads and the controls' state:
+
+```ts
+import { createQueryBuilderModel, type QueryBuilderTypes } from "@fragiola/query-builder";
+
+interface Types extends QueryBuilderTypes {
+    readonly field: "firstName" | "age" | "isMember";
+    readonly operator: "=" | "!=" | ">=" | "contains";
+    readonly combinator: "and" | "or";
+}
+
+const model = createQueryBuilderModel<Types>(document, { fields });
+model.run("rule.set-field", { ruleId: "n1", field: "age" }); // "agee" is a type error
+```
+
+## Combinators
+
+A group's combinator is one of `combinators` (default: `["and", "or"]`). `QueryBuilder.Combinator`
+cycles through them in this order; a document with another one fails to load.
+
+```ts
+const model = createQueryBuilderModel(document, {
+    fields,
+    combinators: ["and", "or", "xor"],
+});
+```
+
+## How deep groups go
+
+`maxLevels` limits the levels of groups, the root counting as level 1. Any command that would
+put a group past it (`group.add`, `node.group`, a move or a clone of a group) is `refused`, so
+`model.can` tells a button when to turn off. The [max levels](/examples/max-levels) example stops
+at three.
+
+```ts
+const model = createQueryBuilderModel(document, { fields, maxLevels: 3 });
+model.can("group.add", { groupId: "deepest" }); // false at level 3
+```
+
+## Ids for new nodes
+
+`createId` makes the id of every node the model adds, and of every node a document leaves without
+one. The default is a counter (`n1`, `n2`, …) that skips the ids already in the query; give your
+own for ids unique across sessions or servers:
+
+```ts
+const model = createQueryBuilderModel(document, {
+    fields,
+    createId: () => crypto.randomUUID(),
+});
+```
+
+A dry run (`can`, `check`, a drag's hover) never calls it.

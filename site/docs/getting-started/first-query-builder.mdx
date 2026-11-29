@@ -1,0 +1,312 @@
+---
+title: Your first query, step by step
+description: A filter of members in about a hundred lines, from the fields and the JSON document to the root group, its rules and three controls.
+---
+
+This page builds a filter of members: a root group with its combinator and an "Add rule" button,
+then one row per rule with a field, an operator and a value. The package keeps the structure,
+the commands, the focus and the state of every control; the elements, the words and the CSS are
+yours. The example below uses Fragiola UI's select and input; the snippets use native elements,
+which work the same way.
+
+<Example id="basic" />
+
+<Steps>
+<Step>
+
+## Describe the fields
+
+A field is a `name` the rules refer to and a `datatype` (`text`, `number`, `boolean`, `date`,
+`select`), which gives its operators, its default value and the editor its value needs. Anything
+else on it is yours: here a `label`, which the package never reads and your controls render.
+
+```ts title="fields.ts"
+import type { FieldConfig } from "@fragiola/query-builder-react";
+
+export type AppField = FieldConfig & { readonly label: string };
+
+export const FIELDS: readonly AppField[] = [
+    { name: "firstName", label: "First name", datatype: "text" },
+    { name: "age", label: "Age", datatype: "number" },
+    { name: "isMember", label: "Member", datatype: "boolean" },
+    {
+        name: "plan",
+        label: "Plan",
+        datatype: "select",
+        values: [
+            { value: "free", label: "Free" },
+            { value: "pro", label: "Pro" },
+        ],
+    },
+];
+
+export const fieldLabel = (name: string): string =>
+    FIELDS.find((field) => field.name === name)?.label ?? name;
+
+export const OPERATOR_LABELS: Readonly<Record<string, string>> = {
+    "=": "is",
+    "!=": "is not",
+    "<": "less than",
+    ">": "greater than",
+    ">=": "at least",
+    contains: "contains",
+    startsWith: "starts with",
+};
+```
+
+</Step>
+<Step>
+
+## Write the document
+
+The query is a JSON document: a root group whose `rules` are rules and groups. It is what your
+server stores and sends back. Ids may be left out: the model makes them.
+
+```ts title="query.ts"
+import type { QueryDocumentJson } from "@fragiola/query-builder-react";
+
+export const QUERY: QueryDocumentJson = {
+    version: 1,
+    query: {
+        type: "group",
+        id: "root",
+        combinator: "and",
+        rules: [
+            { type: "rule", field: "firstName", operator: "startsWith", value: "Ad" },
+            { type: "rule", field: "age", operator: ">=", value: 18 },
+        ],
+    },
+};
+```
+
+</Step>
+<Step>
+
+## Create the model once and render the root
+
+`createQueryBuilderModel` loads the document with the fields. Create it once, in `useState`: a
+new model is a new query builder, and every part would mount again. `QueryBuilder.Root` gives it
+an engine; `QueryBuilder.Group` without a `nodeId` is the root group, a `role="group"` that you
+name.
+
+```tsx title="members-filter.tsx"
+import {
+    createQueryBuilderModel,
+    QueryBuilder,
+    type QueryBuilderChild,
+    useQueryBuilder,
+} from "@fragiola/query-builder-react";
+import { useState } from "react";
+import { FIELDS } from "./fields";
+import { QUERY } from "./query";
+import { RuleRow } from "./rule-row";
+
+export function MembersFilter() {
+    const [model] = useState(() =>
+        createQueryBuilderModel(QUERY, { fields: FIELDS }),
+    );
+    return (
+        <QueryBuilder.Root model={model} className="query">
+            <QueryBuilder.Group aria-label="Members filter" className="group">
+                <div className="group-header">
+                    <QueryBuilder.Combinator
+                        render={(props, state) => (
+                            <button {...props}>{state.combinator.toUpperCase()}</button>
+                        )}
+                    />
+                    <AddRule />
+                </div>
+                <QueryBuilder.Rules className="rules">{renderChild}</QueryBuilder.Rules>
+            </QueryBuilder.Group>
+        </QueryBuilder.Root>
+    );
+}
+
+// It reads only its argument, so it lives outside the component: stable, it is called again
+// only for a new child, never on a render of the app.
+function renderChild(child: QueryBuilderChild) {
+    return <RuleRow nodeId={child.id} />;
+}
+
+function AddRule() {
+    const { model } = useQueryBuilder();
+    return (
+        <button
+            type="button"
+            onClick={() => model.run("rule.add", { groupId: model.get("query").id })}
+        >
+            Add rule
+        </button>
+    );
+}
+```
+
+`QueryBuilder.Combinator` is a button that switches the group to the next combinator (`and`,
+then `or`); its label is yours, from its state. `QueryBuilder.Rules` is the group's
+`role="list"`: it puts each child in a `listitem` and calls your function with `{ id, type }`
+([Composition](/docs/concepts/composition)).
+
+</Step>
+<Step>
+
+## Render a rule and its controls
+
+`QueryBuilder.Rule` is the rule's element, with its state as `data-*` attributes. It renders no
+control: each one is your element with a part hook, `useRuleField`, `useRuleOperator` and
+`useRuleValue`. Each hook gives `{ state, props, set }`: what the control shows, the attributes to
+spread on your element, and `set(value)`, which runs the command. Inside a `QueryBuilder.Rule`, the
+hooks find their rule by themselves.
+
+```tsx title="rule-row.tsx"
+import {
+    type FieldOption,
+    type FieldOptionGroup,
+    QueryBuilder,
+    useQueryBuilder,
+    useRuleField,
+    useRuleOperator,
+    useRuleValue,
+} from "@fragiola/query-builder-react";
+import { fieldLabel, OPERATOR_LABELS } from "./fields";
+
+export function RuleRow({ nodeId }: { nodeId: string }) {
+    const { model } = useQueryBuilder();
+    return (
+        <QueryBuilder.Rule nodeId={nodeId} className="rule">
+            <FieldSelect />
+            <OperatorSelect />
+            <ValueInput />
+            <button
+                type="button"
+                aria-label="Remove rule"
+                onClick={() => model.run("node.remove", { nodeId })}
+            >
+                ×
+            </button>
+        </QueryBuilder.Rule>
+    );
+}
+
+function FieldSelect() {
+    const { state, props, set } = useRuleField();
+    return (
+        <select
+            {...props}
+            aria-label="Field"
+            value={state.field}
+            onChange={(event) => set(event.target.value)}
+        >
+            {state.fields.map((name) => (
+                <option key={name} value={name}>
+                    {fieldLabel(name)}
+                </option>
+            ))}
+        </select>
+    );
+}
+
+function OperatorSelect() {
+    const { state, props, set } = useRuleOperator();
+    return (
+        <select
+            {...props}
+            aria-label="Operator"
+            value={state.operator}
+            onChange={(event) => set(event.target.value)}
+        >
+            {state.operators.map((operator) => (
+                <option key={operator} value={operator}>
+                    {OPERATOR_LABELS[operator] ?? operator}
+                </option>
+            ))}
+        </select>
+    );
+}
+
+const flat = (options: readonly (FieldOption | FieldOptionGroup)[]): FieldOption[] =>
+    options.flatMap((option) =>
+        Array.isArray(option.options)
+            ? [...(option as FieldOptionGroup).options]
+            : [option as FieldOption],
+    );
+
+/** The control the field's datatype calls for (`state.editor`). */
+function ValueInput() {
+    const { state, props, set } = useRuleValue();
+    switch (state.editor) {
+        case "none":
+            return null;
+        case "checkbox":
+            return (
+                <input
+                    {...props}
+                    type="checkbox"
+                    aria-label="Value"
+                    checked={state.value === true}
+                    onChange={(event) => set(event.target.checked)}
+                />
+            );
+        case "select":
+            return (
+                <select
+                    {...props}
+                    aria-label="Value"
+                    value={String(state.value)}
+                    onChange={(event) => set(event.target.value)}
+                >
+                    {flat(state.options).map((option) => (
+                        <option key={String(option.value)} value={String(option.value)}>
+                            {typeof option.label === "string" ? option.label : String(option.value)}
+                        </option>
+                    ))}
+                </select>
+            );
+        default:
+            return (
+                <input
+                    {...props}
+                    aria-label="Value"
+                    type={state.editor === "number" || state.editor === "date" ? state.editor : "text"}
+                    value={String(state.value ?? "")}
+                    onChange={(event) => {
+                        const text = event.target.value;
+                        set(state.editor === "number" && text !== "" ? Number(text) : text);
+                    }}
+                />
+            );
+    }
+}
+```
+
+Choosing another field runs `rule.set-field`, which resets the operator and the value to the new
+field's defaults, so the operator list and the value editor follow. Typing in a value runs
+`rule.set-value` on every keystroke and re-renders that input only.
+
+</Step>
+<Step>
+
+## Style it from its state
+
+Every element carries `data-query-builder-part` and its state as `data-*` attributes, present or
+absent:
+
+```css title="query.css"
+[data-query-builder-part="group"] { display: grid; gap: 0.5rem; }
+[data-query-builder-part="rules"] { display: grid; gap: 0.25rem; padding-inline-start: 1rem; }
+[data-query-builder-part="rules"][data-empty]::after { content: "No rules yet"; opacity: 0.6; }
+[data-query-builder-part="rule"] { display: flex; gap: 0.5rem; align-items: center; }
+[data-query-builder-part="rule"][data-invalid] { outline: 1px solid crimson; }
+```
+
+[The primitive contract](/docs/concepts/primitive-contract) lists every part and attribute.
+
+</Step>
+</Steps>
+
+## Where to go next
+
+- Name every group, control and icon button: [Accessible names](/docs/getting-started/accessible-names).
+- Add nested groups, `NOT` and the buttons to group and ungroup: [Composition](/docs/concepts/composition)
+  and the [nested groups](/examples/nested-groups) example.
+- Two inputs for a `between`, a list for an `in`: [Controls](/docs/concepts/controls).
+- Write the query to SQL: [Formatting and parsing](/docs/guides/formatting-and-parsing).

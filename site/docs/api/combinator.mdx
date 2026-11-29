@@ -1,0 +1,60 @@
+---
+title: QueryBuilder.Combinator
+description: A group's combinator as a button - a press switches the group to the next configured combinator, with the label yours to write.
+---
+
+`QueryBuilder.Combinator` is a `button` for a group's combinator: a press runs
+`group.set-combinator` with the next configured combinator (`and` → `or` → `and`, or through your
+own `combinators`). Its label is yours: write it as the children, or from the state in `render`.
+
+## Behaviour
+
+- A press cycles through `model.get("combinators")` in their order.
+- Disabled with its group (`disabled` is set, and the command would be refused).
+- For a select or a segmented control of your own, use
+  [`useGroupCombinator`](/docs/api/hooks#usegroupcombinator) on it instead: it gives the same state
+  and `set(combinator)`.
+
+It renders `data-query-builder-part="combinator"`, `type="button"`, `data-node-id` (the group),
+`disabled` and `data-disabled` with its group.
+
+## Usage
+
+```tsx title="combinator-button.tsx"
+import { QueryBuilder } from "@fragiola/query-builder-react";
+
+const LABELS: Readonly<Record<string, string>> = { and: "All of", or: "Any of" };
+
+export function CombinatorButton() {
+    return (
+        <QueryBuilder.Combinator
+            className="combinator"
+            render={(props, state) => <button {...props}>{LABELS[state.combinator]}</button>}
+        />
+    );
+}
+```
+
+Inside a `QueryBuilder.Group` it needs no `nodeId`. Put a description of what it does in
+`aria-describedby` if your label is only the combinator's name.
+
+## Props
+
+The button's own props (`CombinatorProps<T>`). It also takes the
+[common props](/docs/api/root#common-props) and every `button` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group` | the group |
+| `children` | `ReactNode` | | its label: the combinator's name is yours to write (`render` gets the state) |
+
+## State
+
+What `className`, `style` and `render` receive (`GroupCombinatorState<T>`, the same as
+`useGroupCombinator`'s):
+
+| field | type | description |
+| --- | --- | --- |
+| `combinator` | `T["combinator"]` | the group's combinator |
+| `combinators` | `readonly T["combinator"][]` | its options: the configured combinators |
+| `disabled` | `boolean` | the group is disabled |

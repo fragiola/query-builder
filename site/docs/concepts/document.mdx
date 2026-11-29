@@ -1,0 +1,151 @@
+---
+title: The query document
+description: A query is a versioned JSON document of groups and rules, with ids, flags and array values, that the model loads, validates and gives back unchanged.
+---
+
+A query is plain JSON: `{ version: 1, query }`, where `query` is the root group. It is what your
+server stores, what a formatter reads, and what an assistant writes. The model loads it, checks
+it and gives it back as it was; the configuration (fields, labels, validators) never enters it.
+
+<Example id="nested-groups" />
+
+## Groups and rules
+
+A **group** joins its `rules` (rules and groups, in order) with a `combinator`; a **rule**
+compares a `field` with a `value` by an `operator`. A node is told apart by its `type`:
+
+```ts
+import type { QueryDocumentJson } from "@fragiola/query-builder";
+
+const members: QueryDocumentJson = {
+    version: 1,
+    query: {
+        type: "group",
+        id: "root",
+        combinator: "and",
+        rules: [
+            { type: "rule", id: "member", field: "isMember", operator: "=", value: true },
+            {
+                type: "group",
+                id: "plans",
+                combinator: "or",
+                rules: [
+                    { type: "rule", id: "pro", field: "plan", operator: "=", value: "pro" },
+                    { type: "rule", id: "team", field: "plan", operator: "=", value: "team" },
+                ],
+            },
+        ],
+    },
+};
+```
+
+| node | fields |
+| --- | --- |
+| group | `type: "group"`, `id`, `combinator`, `rules`, and optionally `not`, `disabled`, `muted` |
+| rule | `type: "rule"`, `id`, `field`, `operator`, `value`, and optionally `valueSource`, `disabled`, `muted` |
+
+`combinator` is one of the model's combinators (`and` and `or` unless you configure others).
+
+## Ids
+
+Every node has an `id`, unique in the query. A document may leave ids out (`QueryDocumentJson`):
+the model makes the missing ones when it loads, with its `createId` (by default a counter, `n1`,
+`n2`, …, that skips the ids already taken). Once loaded, every node has its id
+(`QueryDocument`), and commands name nodes by it: `nodeId`, `ruleId`, `groupId`.
+
+```ts
+import { createQueryBuilderModel } from "@fragiola/query-builder";
+
+const model = createQueryBuilderModel(
+    {
+        version: 1,
+        query: { type: "group", combinator: "and", rules: [] },
+    },
+    { fields: [{ name: "age", datatype: "number" }], createId: () => crypto.randomUUID() },
+);
+model.get("query").id; // a UUID
+```
+
+## Flags: not, disabled, muted
+
+- `not` on a group negates it: `NOT (a AND b)`. `group.set-not` sets it.
+- `disabled` locks a node and everything under it: every command that would change a locked node
+  is refused, and its controls are disabled. `node.set-disabled` sets it.
+- `muted` keeps a node in the document but out of every formatter's output, as a switch to try
+  a query without a condition. `node.set-muted` sets it.
+
+Both `disabled` and `muted` are inherited: `model.is("node-disabled", { nodeId })` and
+`model.is("node-muted", { nodeId })` answer for the node or any ancestor. The
+[disabled and muted](/examples/disabled-and-muted) example toggles both.
+
+## Values and value sources
+
+A rule's `value` is any JSON value, shaped by its operator:
+
+| operator | value |
+| --- | --- |
+| `null`, `notNull` | `null` |
+| `between`, `notBetween` | an array of two bounds: `[18, 65]` |
+| `in`, `notIn` | an array: `["pro", "team"]` |
+| any other | one value: `"Ad"`, `18`, `true` |
+
+A multi-value operator always holds an array, never a joined string such as `"18,65"`: a value of
+the wrong shape is refused by `rule.set-value` (`invalid_payload`).
+
+`valueSource` says where the value comes from: `"value"` (the default) or `"field"`, where
+`value` is the name of another field (`price < listPrice`). A field allows the `field` source
+when its `valueSources` say so ([Fields, operators and datatypes](/docs/concepts/config-and-datatypes)).
+
+```ts
+const discounted = {
+    type: "rule",
+    field: "price",
+    operator: "<",
+    valueSource: "field",
+    value: "listPrice",
+} as const;
+```
+
+## Check a document before you load it
+
+`createQueryBuilderModel` throws a `QueryBuilderValidationError` on a document it cannot load (a
+missing field, an unknown `type`, a duplicate id, an unknown combinator), with every issue at its
+JSON path. Check untrusted JSON first with `validateQuery`, which returns the same issues and
+throws nothing:
+
+```ts
+import {
+    createQueryBuilderModel,
+    QueryBuilderValidationError,
+    validateQuery,
+} from "@fragiola/query-builder";
+
+const issues = validateQuery(json);
+if (issues.length > 0) {
+    console.warn(issues); // [{ path: "/query/rules/0/operator", message: "is required" }]
+}
+
+try {
+    const model = createQueryBuilderModel(json, { fields });
+} catch (error) {
+    if (error instanceof QueryBuilderValidationError) error.issues;
+}
+```
+
+`querySchema` is the document's JSON Schema, for a server or an assistant that checks the JSON on
+its side. Loading checks the document's shape only: whether each rule makes sense for its field
+is [validation](/docs/concepts/validation), which never refuses a document.
+
+## Read it back
+
+`model.get("query-json")` gives the document: `{ version: 1, query }`, every id included, in the
+same shape it was loaded. Save it as is; loading it again gives the same query.
+
+```ts
+const saved = JSON.stringify(model.get("query-json"));
+const again = createQueryBuilderModel(JSON.parse(saved), { fields });
+```
+
+`model.get("query")` gives the root group itself, the same object until a command changes the
+query, which is what a render should subscribe to ([Performance](/docs/concepts/performance)).
+[JSON document](/docs/api/json-document) lists every field and type.

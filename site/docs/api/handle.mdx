@@ -1,0 +1,80 @@
+---
+title: QueryBuilder.Handle
+description: A node's handle, a button - the structure's roving focus, one tab stop for the whole query, and with dragAndDrop() what the pointer and the keyboard drag.
+---
+
+`QueryBuilder.Handle` is a `button` for a rule or a group. The structure's keyboard lives on the
+handles: one of them is the query's tab stop, and the arrows move the focus from node to node.
+With `dragAndDrop()` it is also the drag handle. Its content (an icon) and its accessible name are
+yours.
+
+## Behaviour
+
+- **One tab stop for the structure.** The handle of the node last focused is `tabindex="0"`, the
+  others `tabindex="-1"` (the root's while none was). Your controls (inputs, selects, buttons)
+  keep their own place in the Tab order.
+- **Structure navigation** on a focused handle: Up and Down go to the previous and next node in
+  document order, Home and End to the first and last, Left to the parent group, Right into a
+  group (its first child).
+- **Focus after edits.** After `rule.add` or `group.add` the focus goes to the new node's handle
+  once it renders; after `node.remove`, to the next sibling, else the previous, else the parent.
+  The engine moves it only when the focus was in the query builder.
+- **Drag and drop** (with `dragAndDrop()`): a press that moves starts a pointer drag; Space
+  grabs, Up and Down move through the places the node may take, Enter drops and Escape cancels
+  ([drag and drop](/docs/guides/drag-and-drop)). A handle moved to another group keeps the focus.
+- Disabled with its node.
+
+Name it yourself (`aria-label="Move rule: Age"`) and describe the keys with `aria-describedby`.
+It renders `data-query-builder-part="handle"`, `type="button"`, `data-node-id`, the roving
+`tabIndex`, `data-disabled` and, with `dragAndDrop()`, `data-dragging` on the dragged node's
+handle.
+
+## Usage
+
+```tsx title="rule-handle.tsx"
+import { QueryBuilder, useRuleField } from "@fragiola/query-builder-react";
+
+export function RuleHandle() {
+    const { state } = useRuleField();
+    return (
+        <QueryBuilder.Handle
+            aria-label={`Move rule: ${state.field}`}
+            aria-describedby="query-keys-help"
+            className={(handle) => (handle.dragging ? "handle dragging" : "handle")}
+        >
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+                <circle cx="4" cy="3" r="1" />
+                <circle cx="8" cy="3" r="1" />
+                <circle cx="4" cy="9" r="1" />
+                <circle cx="8" cy="9" r="1" />
+            </svg>
+        </QueryBuilder.Handle>
+    );
+}
+```
+
+Inside a `QueryBuilder.Rule` or `QueryBuilder.Group` it needs no `nodeId`. Give the root group a
+handle too: it is where the tab stop starts.
+
+## Props
+
+The handle's own props (`HandleProps`). It also takes the
+[common props](/docs/api/root#common-props) and every `button` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `nodeId` | `string` | the enclosing `QueryBuilder.Group` or `Rule` | the node |
+| `children` | `ReactNode` | | its content (an icon); its accessible name is yours (`aria-label`) |
+
+## State
+
+What `className`, `style` and `render` receive (`HandleState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `nodeId` | `string` | the node's id |
+| `tabStop` | `boolean` | it is the structure's tab stop (`tabindex="0"`) |
+| `disabled` | `boolean` | its node is disabled |
+| `dragging` | `boolean` | its node is being dragged (with `dragAndDrop()`) |
+
+See [the example](/examples/keyboard) for the keyboard in use.

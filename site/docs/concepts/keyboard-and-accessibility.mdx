@@ -1,0 +1,151 @@
+---
+title: Keyboard and accessibility
+description: Groups and lists for the structure, one tab stop and the arrows across the handles, a keyboard move, the focus after each edit, and announcements as data.
+---
+
+There is no WAI-ARIA APG pattern for a query builder. The package builds one from plain parts a
+screen reader already knows: each group is a named group, its children a list, and the structure
+has a single tab stop with the arrows to move through it, like a tree's. Your controls keep their
+own place in the Tab order. The roles, the focus and the keys are the package's; the names and
+the words are yours ([Accessible names](/docs/getting-started/accessible-names)).
+
+<Example id="keyboard" />
+
+## Groups and lists
+
+`QueryBuilder.Group` renders `role="group"`, named by your `aria-label` (or `aria-labelledby` its
+header). Its `QueryBuilder.Rules` is a `role="list"` and each child sits in a `role="listitem"`,
+so a screen reader says "Members filter, group" and then "list, 3 items" as the user enters it,
+with the depth of a nested group read from the groups around it.
+
+```tsx
+<QueryBuilder.Group aria-label="Members filter">
+    <QueryBuilder.Rules>{renderChild}</QueryBuilder.Rules>
+</QueryBuilder.Group>
+```
+
+## One tab stop for the structure
+
+Every rule and group may have a `QueryBuilder.Handle`, a `button`. The engine keeps a **roving
+focus** over the handles: exactly one has `tabindex="0"` (the structure's tab stop), every other
+has `-1`. Tab reaches the structure once, at the handle last focused (the root's at first), and
+Tab again goes on to the controls, which keep their own order. On a handle:
+
+| key | moves the focus to |
+| --- | --- |
+| Down, Up | the next or previous node, in reading order, through every group |
+| Home, End | the first or last node of the query |
+| Left | the parent group |
+| Right | a group's first child |
+
+```tsx
+function RuleHandle() {
+    const { state } = useRuleField();
+    return (
+        <QueryBuilder.Handle aria-label={`Rule: ${fieldLabel(state.field)}`} aria-describedby="query-help">
+            <GripIcon aria-hidden />
+        </QueryBuilder.Handle>
+    );
+}
+```
+
+A handle's state has `tabStop`, for a style that marks the active node. Your code can move the
+focus too: `engine.run("focus", { nodeId })`, with the engine from `useQueryBuilder()`, and
+`engine.get("active-node-id")` says which node holds the tab stop.
+
+## Move a node from the keyboard
+
+With `dragAndDrop()` installed on the root, the handle moves its node by keyboard too:
+
+| key | does |
+| --- | --- |
+| Space | grabs the node |
+| Down, Up | moves it to the next or previous place it may take, into and out of groups |
+| Enter | drops it there: one `node.move` through the bus |
+| Escape | cancels: the node stays where it was |
+
+Places the model would refuse (a locked group, past `maxLevels`, a middleware's veto) are skipped.
+Without the feature, the root ships none of this code, and your own buttons move nodes with
+`node.shift` (one place up or down) or `node.move` ([Drag and drop](/docs/guides/drag-and-drop)).
+
+```tsx
+import { dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+
+<QueryBuilder.Root model={model} features={FEATURES}>
+    {/* … */}
+</QueryBuilder.Root>;
+```
+
+## Focus after an edit
+
+When the focus is in the query builder, the engine puts it where a keyboard user expects it:
+
+- after `rule.add`, `group.add`, `node.clone` or `node.group`: on the new node's handle;
+- after `node.remove` from inside the removed node (its handle or one of its controls): on the
+  next sibling's handle, else the previous one's, else the parent group's;
+- after a keyboard drop: back on the moved node's handle, in its new place.
+
+A command run while the focus is elsewhere (a server's, a button outside the builder) moves no
+focus. Give your nodes handles for this: the engine focuses handles, never your controls.
+
+## Word the announcements
+
+Every structural change is announced as data, whoever ran it: `onAnnounce` on the root receives
+`{ kind, nodeId, to? }`. `kind` is a structural command's name (`rule.add`, `group.add`,
+`node.clone`, `node.group`, `group.ungroup`, `node.remove`, `node.move`, `node.shift`) or a
+move's step (`grab`, `drag-over`, `drop`, `cancel`), and `to` is where a move would land (`null`
+over no valid place). Edits of a field, an operator or a value are not announced: the control
+the user is on already says them. The package
+writes no text: turn each one into your words, in a live region of yours.
+
+```tsx
+import { type Announcement, QueryBuilder } from "@fragiola/query-builder-react";
+import { useState } from "react";
+
+function AnnouncedFilter() {
+    const [model] = useState(() => createQueryBuilderModel(QUERY, { fields: FIELDS }));
+    const [message, setMessage] = useState("");
+    const announce = (announcement: Announcement) => {
+        switch (announcement.kind) {
+            case "rule.add":
+                setMessage("Rule added.");
+                break;
+            case "node.remove":
+                setMessage("Removed.");
+                break;
+            case "grab":
+                setMessage("Grabbed. Arrows move it, Enter drops it, Escape cancels.");
+                break;
+            case "drag-over":
+                setMessage(announcement.to ? `Position ${announcement.to.index + 1}.` : "No place to drop here.");
+                break;
+            case "drop":
+                setMessage("Moved.");
+                break;
+            case "cancel":
+                setMessage("Move cancelled.");
+                break;
+        }
+    };
+    return (
+        <QueryBuilder.Root model={model} onAnnounce={announce}>
+            <GroupBlock />
+            <p role="status">{message}</p>
+        </QueryBuilder.Root>
+    );
+}
+```
+
+The [keyboard](/examples/keyboard) example words every announcement, naming the node by its
+place ("rule 2 of 3").
+
+## Disabled and invalid
+
+A locked node's controls get `disabled` in their props (and `data-disabled`), so a screen reader
+says "dimmed" and the controls refuse input; its commands are refused by the model too. Its handle
+carries `data-disabled` and stays focusable, so the arrows still pass through the locked part of
+the structure.
+The value control's props carry `aria-invalid` while the rule is invalid; point it at the reasons
+with `aria-describedby` ([Validation](/docs/concepts/validation)).

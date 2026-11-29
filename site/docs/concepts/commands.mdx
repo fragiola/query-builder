@@ -1,0 +1,194 @@
+---
+title: The model and commands
+description: The query is immutable JSON behind a model. Every change is a command you run, check, veto or rewrite, and every question is a key.
+---
+
+The query lives in a **model**, `createQueryBuilderModel(json, options)`: plain, frozen,
+JSON-shaped state that only commands change. The model needs no DOM: it runs in Node, in a test,
+on a server or behind an assistant. The primitives read it; your buttons, the engine's keyboard, a
+drop and an AI change it the same way, through one command bus.
+
+## Five verbs
+
+| verb | what it does |
+| --- | --- |
+| `model.run(command, payload)` | changes the query, through the middleware chain |
+| `model.can(command, payload)` | whether `run` would succeed (nothing is committed) |
+| `model.check(command, payload)` | what `run` would return, refusal included (nothing is committed) |
+| `model.get(key, payload?)` | reads: `"query"`, `"query-json"`, `"node-by"`, `"rule-controls-by"`, `"validation"`, `"commands"`, … |
+| `model.is(key, payload?)` | a yes or no: `"node-disabled"`, `"node-muted"`, `"query-valid"` |
+
+Plus `model.dispatch(envelope)` (`run` for untrusted JSON), `model.use(middleware)` and
+`model.subscribe(listener)`. [Model](/docs/api/model) lists every key.
+
+```ts
+import { createQueryBuilderModel } from "@fragiola/query-builder";
+
+const model = createQueryBuilderModel(
+    {
+        version: 1,
+        query: { type: "group", id: "root", combinator: "and", rules: [] },
+    },
+    { fields: [{ name: "age", datatype: "number" }] },
+);
+
+const added = model.run("rule.add", { groupId: "root", operator: ">=", value: 18 });
+if (added.ok) added.value.id; // "n1"
+
+model.can("node.remove", { nodeId: "root" }); // false: the root group stays
+model.get("node-by", { id: "n1" }); // { type: "rule", id: "n1", field: "age", operator: ">=", value: 18 }
+```
+
+## The commands
+
+Every command is named `<entity>.<verb>`. [Commands](/docs/api/commands) lists each one with its
+payload, its result and an example, generated from the catalogue.
+
+| command | what it does |
+| --- | --- |
+| `rule.add` | adds a rule to a group (default: last, on the first field) |
+| `group.add` | adds an empty group to a group |
+| `rule.set-field` | changes a rule's field, resetting its operator and value to the field's defaults |
+| `rule.set-operator` | changes a rule's operator (one of its field's), reshaping the value |
+| `rule.set-value` | changes a rule's value |
+| `rule.set-value-source` | compares the rule with a value or with another field |
+| `group.set-combinator` | changes a group's combinator |
+| `group.set-not` | negates a group, or not |
+| `node.remove` | removes a rule or a group |
+| `node.move` | moves a node to `{ groupId, index }` |
+| `node.clone` | copies a node, after itself or to a placement |
+| `node.group` | wraps a node in a new group |
+| `group.ungroup` | puts a group's children in its place |
+| `node.shift` | moves a node one place up or down, out of its group past the ends |
+| `node.set-disabled` | locks a node and everything under it |
+| `node.set-muted` | leaves a node out of the formats |
+| `batch` | runs several commands as one, all or none |
+
+Most return `{ id }`: the node they changed or made.
+
+## Commands never throw
+
+A command returns a `CommandResult`: `{ ok: true, value }`, or `{ ok: false, error }` with a
+`code`, a `message` and, when it applies, the `path` in the payload. Nonsense is refused, never
+repaired:
+
+| code | when |
+| --- | --- |
+| `invalid_payload` | the payload does not fit the command's JSON Schema, or a value does not fit its operator (a string for a `between`) |
+| `not_found` | no command of that name, or no node of that id |
+| `refused` | a rule of the query says no: a locked node, `maxLevels`, the root group's removal, an operator that is not the field's |
+| `vetoed` | a middleware said no |
+| `middleware_error` | a middleware threw |
+
+```ts
+const result = model.run("rule.set-value", { ruleId: "n1", value: "18,65" });
+if (!result.ok) result.error.code; // "refused" or "invalid_payload", never a throw
+```
+
+Only loading an invalid document throws (`QueryBuilderValidationError`,
+[The query document](/docs/concepts/document)).
+
+## Ask before you offer
+
+`model.can` and `model.check` run a command without committing it, so a button can be disabled
+exactly when its command would be refused, with the reason beside it. The
+[max levels](/examples/max-levels) example disables "Group" at the deepest level:
+
+```tsx
+function AddGroup({ groupId }: { groupId: string }) {
+    const { model } = useQueryBuilder();
+    const check = model.check("group.add", { groupId });
+    return (
+        <button
+            type="button"
+            disabled={!check.ok}
+            title={check.ok ? undefined : check.error.message}
+            onClick={() => model.run("group.add", { groupId })}
+        >
+            Group
+        </button>
+    );
+}
+```
+
+A dry run never asks your `createId` for an id, so a question never consumes one. The
+[disabled and muted](/examples/disabled-and-muted) example asks `model.can` before offering to
+unlock or unmute a node under a locked group.
+
+## Veto or rewrite with middleware
+
+`model.use(middleware)` adds a function that sees every command before it runs, with its
+payload, the state before it, `get` as the command sees it, and whether it is a dry run. Return
+`next()` to let it run, `veto(message)` to refuse it, or change `context.payload` first (the
+rewritten payload is validated again). It returns its removal.
+
+```ts
+import { veto } from "@fragiola/query-builder";
+
+const stop = model.use((context, next) => {
+    if (context.command === "node.remove") {
+        const node = context.get("node-by", { id: context.payload.nodeId });
+        if (node?.type === "group" && node.rules.length > 0) {
+            return veto("empty the group first");
+        }
+    }
+    if (context.command === "rule.add" && context.payload.field === undefined) {
+        context.payload = { ...context.payload, field: "age" };
+    }
+    return next();
+});
+```
+
+A veto holds for every caller: a click, a key, a drop (the drag asks `can` first, so the
+indicator never shows where a veto would refuse), and an assistant.
+
+## Listen to every commit
+
+`model.subscribe(listener)` hears each commit once, with a `CommandEvent`: the `command`, its
+`payload` and `result`, the root group `before` and `after`, `transient`, the `meta` you passed to
+`run`, and a batch's `commands`. A refused command and a dry run commit nothing, so they are not
+heard. It returns the unsubscription.
+
+```ts
+const unsubscribe = model.subscribe((event) => {
+    if (event.before !== event.after) save(model.get("query-json"));
+});
+```
+
+The package keeps no history: undo and redo are app code over these events, keeping each
+`before` ([undo and redo](/examples/undo-redo)), and so is persistence
+([controlled and persistence](/examples/controlled-and-persistence),
+[Persistence and undo](/docs/guides/persistence-and-undo)).
+
+## Batch commands
+
+`batch` runs a list of commands as one commit, all or none: if one fails, nothing of the batch
+is left behind, and the error's `path` names the command that failed. Listeners hear one event.
+
+```ts
+model.run("batch", {
+    commands: [
+        { command: "rule.add", payload: { groupId: "root", id: "adult", field: "age", operator: ">=", value: 18 } },
+        { command: "group.add", payload: { groupId: "root", id: "plans", combinator: "or" } },
+        { command: "rule.add", payload: { groupId: "plans", field: "age", operator: "<", value: 65 } },
+    ],
+});
+```
+
+Inside a batch, a later command sees what the earlier ones did, so it can name a node they made.
+
+## Run untrusted JSON
+
+`model.dispatch({ command, payload })` takes a command as JSON from anywhere (a server, a
+WebSocket, an assistant's tool call), validates the envelope and the payload against their JSON
+Schemas, and runs it like `run`. Nothing it receives can throw.
+
+```ts
+const reply: unknown = await assistant.nextToolCall();
+const result = model.dispatch(reply);
+if (!result.ok) await assistant.sendError(result.error);
+```
+
+`model.get("commands")` lists every command's name with its payload and result JSON Schemas, ready
+to become an assistant's tools; `describedCommands(model)` from
+`@fragiola/query-builder/command-descriptions` adds a description to each.

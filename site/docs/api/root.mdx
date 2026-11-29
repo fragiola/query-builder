@@ -1,0 +1,122 @@
+---
+title: QueryBuilder.Root
+description: The query builder's root element. It owns the engine of your model, attaches it to its element and gives every part inside its subscriptions.
+---
+
+`QueryBuilder.Root` is the outermost part of a query builder. It takes the `model` your app
+created, makes the engine of that model (the structure's keyboard, the focus after edits, the
+installed features), attaches the engine to its element and renders only its children: you
+compose `QueryBuilder.Group` and the rest inside it.
+
+## Behaviour
+
+- There is no WAI-ARIA pattern for a query builder. The root is a plain `div` with no role; the
+  groups inside it are `role="group"` and their children `role="list"` of `listitem`s
+  ([keyboard and accessibility](/docs/concepts/keyboard-and-accessibility)).
+- The model is the app's: create it once (`useState`) and pass it. A new model identity is a new
+  query builder: the engine is made again, every part renders again and the focus is lost. That is
+  how a restore, an import or an undo loads a document
+  ([persistence and undo](/docs/guides/persistence-and-undo)).
+- The engine listens to the keys on the handles (the roving focus over the structure, one tab
+  stop), moves the focus after a command (to a new node, or to a sibling after a removal) and
+  runs the `features` (`[dragAndDrop()]`). The features are read once, by name: a new list of the
+  same features is the same engine.
+- Every part inside subscribes to its own node only, so an edit re-renders the parts that show it
+  and nothing else ([performance](/docs/concepts/performance)).
+- `onAnnounce` receives what the engine announces, as data: a structural command committed
+  (`rule.add`, `node.remove`, `node.move`, …) or a drag's step (`grab`, `drag-over`, `drop`,
+  `cancel`). Put your words in a live region ([announcements](/docs/api/engine#announcements)).
+
+It renders `data-query-builder-part="root"`, and `data-dragging` while a drag is under way (with
+`dragAndDrop()`).
+
+## Usage
+
+```tsx title="query.tsx"
+import {
+    type Announcement,
+    createQueryBuilderModel,
+    type FieldConfig,
+    QueryBuilder,
+} from "@fragiola/query-builder-react";
+import { useState } from "react";
+
+const FIELDS: readonly FieldConfig[] = [
+    { name: "firstName", datatype: "text" },
+    { name: "age", datatype: "number" },
+];
+
+export function Query() {
+    const [model] = useState(() =>
+        createQueryBuilderModel(
+            { version: 1, query: { type: "group", combinator: "and", rules: [] } },
+            { fields: FIELDS },
+        ),
+    );
+    const [message, setMessage] = useState("");
+    const announce = (announcement: Announcement) => {
+        if (announcement.kind === "rule.add") setMessage("Rule added");
+        if (announcement.kind === "node.remove") setMessage("Removed");
+    };
+    return (
+        <QueryBuilder.Root
+            model={model}
+            onAnnounce={announce}
+            className={(state) => (state.dragging ? "query dragging" : "query")}
+        >
+            <QueryBuilder.Group aria-label="Query">
+                {/* the header and QueryBuilder.Rules */}
+            </QueryBuilder.Group>
+            <p role="status">{message}</p>
+        </QueryBuilder.Root>
+    );
+}
+```
+
+## Props
+
+The root's own props (`RootProps<T, F>`). It also takes the [common props](#common-props) and every
+`div` attribute.
+
+| prop | type | default | description |
+| --- | --- | --- | --- |
+| `model` | `QueryBuilderModel<T>` | required | the model, created once by the app (`createQueryBuilderModel`); a new identity is a new query builder |
+| `features` | `F` (`readonly AnyFeature[]`) | `[]` | the engine's features (`[dragAndDrop()]`), fixed for the engine's life: declare the list once |
+| `onAnnounce` | `(announcement: Announcement) => void` | | what the engine announces, for the app's live region |
+| `children` | `ReactNode` | | the groups, the live region, anything of yours |
+
+## State
+
+What `className`, `style` and `render` receive (`RootState`):
+
+| field | type | description |
+| --- | --- | --- |
+| `dragging` | `boolean` | a drag is under way (with `dragAndDrop()`) |
+
+## Common props
+
+Every part takes these on top of its element's attributes (`PrimitiveProps<State>`; the parts
+that render a `div` take `DivPrimitiveProps<State>`, the buttons `ButtonPrimitiveProps<State>`).
+
+| prop | type | description |
+| --- | --- | --- |
+| `render` | `RenderProp<State>` | replaces the element: an element whose props are merged (`render={<section />}`), or a function `(props, state) => element` (never `asChild`) |
+| `className` | `string \| ((state: State) => string \| undefined)` | a class, or a function of the part's state |
+| `style` | `CSSProperties \| ((state: State) => CSSProperties \| undefined)` | a style, or a function of the state; the structural keys a part sets win |
+| `ref` | `Ref<HTMLElement>` | a plain prop (no `forwardRef`), merged with the part's own |
+
+Handlers you pass are composed with the part's, the part's first. A `render` function receives
+`RenderedProps`: spread them on the element it returns (their `ref` is a callback ref, so it fits
+any element).
+
+```tsx
+<QueryBuilder.Group
+    aria-label="Query"
+    render={(props, state) => <fieldset {...props} disabled={state.disabled} />}
+/>
+```
+
+The parts render no text and no `aria-label` of their own: the accessible names are yours
+([accessible names](/docs/getting-started/accessible-names)). Their state is in `data-*`
+attributes, present (empty) or absent, so `[data-disabled]` is the selector
+([the primitive contract](/docs/concepts/primitive-contract)).

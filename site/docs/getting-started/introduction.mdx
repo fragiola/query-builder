@@ -1,0 +1,97 @@
+---
+title: Introduction
+description: What the headless query builder package gives you (structure, commands, keyboard, validation and safe exports) and what stays yours.
+---
+
+Fragiola Query Builder (`@fragiola/query-builder-react`) is a **headless**, accessible query
+builder for React 19: the filter panel of a table, the audience of a campaign, the conditions of a
+rule engine. It ships the behaviour of nested groups of rules (a field, an operator and a value,
+joined by AND and OR) as composable primitives and part hooks over a framework-free core
+(`@fragiola/query-builder`), which the React package re-exports, so an app installs one package.
+
+## What it gives you
+
+- **A query as data.** A versioned JSON document of groups and rules, typed by your field names,
+  loaded and saved as is ([The query document](/docs/concepts/document)).
+- **A model.** Every change is a command through a middleware chain: run it from a click, a key,
+  a server or an assistant, ask first whether it would succeed, or veto it
+  ([The model and commands](/docs/concepts/commands)).
+- **Fields and datatypes.** Each field's datatype gives its operators, its default value and the
+  editor its value needs, so a rule always offers what fits
+  ([Fields, operators and datatypes](/docs/concepts/config-and-datatypes)).
+- **Validation as data.** Your validators return reasons, the model keeps them by node, and
+  nothing is ever blocked ([Validation](/docs/concepts/validation)).
+- **Controls on your elements.** Part hooks wire your own selects and inputs to a rule's field,
+  operator, value and value source ([Controls](/docs/concepts/controls)).
+- **Keyboard and drag and drop.** One tab stop for the whole structure, the arrows to move
+  through it, and nodes moved by pointer or by keyboard
+  ([Keyboard and accessibility](/docs/concepts/keyboard-and-accessibility),
+  [Drag and drop](/docs/guides/drag-and-drop)).
+- **Safe exports.** Parameterized SQL in five dialects, MongoDB, JsonLogic and CEL, and parsers
+  back from SQL, JsonLogic and MongoDB, each on its own entry
+  ([Formatting and parsing](/docs/guides/formatting-and-parsing), [SQL safety](/docs/guides/sql-safety)).
+- **Speed.** Typing in a value re-renders that value's control only, in a query of a thousand
+  rules ([Performance](/docs/concepts/performance)).
+
+## What stays yours
+
+The package ships **no CSS, no icons, no text, and no inputs, selects or buttons of its own**:
+
+- every visible word: field labels, operator labels, the combinator's name, the reasons of an
+  invalid rule. Labels are keys of your own beside each field in the configuration;
+- every accessible name: a group, a handle, a control and an icon button are named by you
+  ([Accessible names](/docs/getting-started/accessible-names));
+- every control: a field is your select or combobox, a value your input, two inputs for a
+  `between`, a multiselect for an `in`. The part hooks give the state and the props to spread;
+- every pixel: state is exposed as `data-*` attributes and ARIA, so Tailwind, plain CSS, CSS
+  modules or CSS-in-JS all work the same way;
+- app policy: undo and redo, persistence, and the words of each announcement. The examples show
+  each one as copyable code.
+
+## The model and the engine
+
+The query lives in a **model**, `createQueryBuilderModel(json, { fields })`: plain, frozen,
+JSON-shaped state behind five verbs (`run`, `can`, `check`, `get`, `is`). The model needs no DOM,
+so it loads, edits and validates a query in Node, in a test or on a server.
+
+`QueryBuilder.Root` gives the model an **engine**: the structure's keyboard and roving focus, the
+focus after an add or a removal, the announcements, and the features you install
+(`dragAndDrop()`). The primitives read both through per-node subscriptions.
+
+```tsx
+import {
+    createQueryBuilderModel,
+    QueryBuilder,
+    type QueryDocumentJson,
+} from "@fragiola/query-builder-react";
+import { useState } from "react";
+
+const QUERY: QueryDocumentJson = {
+    version: 1,
+    query: { type: "group", combinator: "and", rules: [] },
+};
+
+export function Filter() {
+    const [model] = useState(() =>
+        createQueryBuilderModel(QUERY, {
+            fields: [{ name: "age", datatype: "number" }],
+        }),
+    );
+    return (
+        <QueryBuilder.Root model={model}>
+            <QueryBuilder.Group aria-label="Filter">{/* … */}</QueryBuilder.Group>
+        </QueryBuilder.Root>
+    );
+}
+```
+
+## Where to go next
+
+<Cards>
+<Card title="Installation" href="/docs/getting-started/installation" description="One package, React 19, and an entry for each format and feature." />
+<Card title="Your first query, step by step" href="/docs/getting-started/first-query-builder" description="A model, the root group, its rules and three controls wired by part hooks." />
+<Card title="Composition" href="/docs/concepts/composition" description="You own the recursion: a children function per child, groups inside groups." />
+<Card title="The primitive contract" href="/docs/concepts/primitive-contract" description="render, className and style functions, composed handlers and every part attribute." />
+</Cards>
+
+Every example runs live in the [examples gallery](/examples), with its code beside it.

@@ -1,0 +1,133 @@
+---
+title: Performance
+description: Per-node subscriptions re-render only the control that changed. Keep the model, the children function and the item props stable, and read the query by identity.
+---
+
+A query of a thousand rules renders thousands of elements. The model keeps every node it did not
+touch as the same object, and each part subscribes to its own node only, so typing a letter in
+one value re-renders that value's control and nothing else. What stays yours is React's usual
+rule: give the parts stable props, so a render of your component does not render the query again.
+
+## What an edit re-renders
+
+Each part reads its slice of the model (its attributes, its state) through a per-node store, and
+keeps the same snapshot object while nothing in it differs, so React skips the render:
+
+- **Typing in a value** re-renders that value control. Not the rule, its handle, its other
+  controls, its siblings, or any group above it. A group subscribes to its own fields and to the
+  list of its children's ids, which keeps its identity while the ids are the same.
+- **Adding a rule** at the end re-renders the group's `Rules` and the new rule; no sibling renders.
+  Added in the middle, it re-renders the `Rule` element of each sibling after it once, as a removal
+  does.
+- **Removing a rule** re-renders the `Rules`, and the `Rule` element of each sibling after it
+  once (its `data-query-builder-path` changed); their controls and your components do not render.
+- **A drag** re-renders the dragged node's parts and the drop targets it passes, nothing else.
+
+The package tests these counts: an edit in a 1,000-rule query renders no ancestor and no
+sibling (H1), and an add or a removal renders no sibling rule's content (H5).
+
+## Create the model once
+
+`QueryBuilder.Root` owns the engine of its `model`. A new model identity is a new query builder:
+every part mounts again and the focus is lost. Create the model once, in `useState`'s
+initializer, never in the render body:
+
+```tsx
+const [model] = useState(() => createQueryBuilderModel(QUERY, { fields: FIELDS }));
+```
+
+To load another query (a restore, an undo), create a new model on purpose and render it; the
+[undo and redo](/examples/undo-redo) example does it for each step.
+
+## Keep the children function stable
+
+`QueryBuilder.Rules` calls its children function again for every child when the function
+changes. An inline function is a new one on every render of its component, so make it stable:
+declare it outside the component when it reads only its argument, or wrap it in `useCallback`
+with the values it reads:
+
+```tsx
+// stable: it reads nothing but its argument
+function renderChild(child: QueryBuilderChild) {
+    return child.type === "group" ? <GroupBlock nodeId={child.id} /> : <RuleRow nodeId={child.id} />;
+}
+
+function GroupBlock({ nodeId, dense }: { nodeId?: string; dense: boolean }) {
+    // stable while `dense` is the same
+    const renderDense = useCallback(
+        (child: QueryBuilderChild) => <RuleRow nodeId={child.id} dense={dense} />,
+        [dense],
+    );
+    return (
+        <QueryBuilder.Group nodeId={nodeId} aria-label="Group">
+            <QueryBuilder.Rules>{dense ? renderDense : renderChild}</QueryBuilder.Rules>
+        </QueryBuilder.Group>
+    );
+}
+```
+
+The `item` prop of `Rules` is the props of every item element: a new object re-renders every
+item, so declare it once (`const ITEM = { className: "item" }`) outside the component.
+
+## Declare the features once
+
+`features` is read by name: the engine is made once for a list, and a new list of the same
+features is the same engine. Still, declare it outside the component, so the list is not built on
+every render:
+
+```tsx
+import { dragAndDrop } from "@fragiola/query-builder-react/drag-and-drop";
+
+const FEATURES = [dragAndDrop()];
+
+<QueryBuilder.Root model={model} features={FEATURES}>
+    {/* … */}
+</QueryBuilder.Root>;
+```
+
+## Read the query by identity
+
+`model.get("query")` returns the root group, the same object until a command changes the query:
+it is the value to subscribe to. `model.get("query-json")` builds a new document object on each
+call, which `useSyncExternalStore` would take for a change on every render. Subscribe to the root
+group and build what you show from it:
+
+```tsx
+import { formatSql } from "@fragiola/query-builder-react/format/sql";
+import { useMemo, useSyncExternalStore } from "react";
+
+function SqlPreview({ model }: { model: QueryBuilderModel }) {
+    const query = useSyncExternalStore(model.subscribe, () => model.get("query"));
+    const { sql } = useMemo(() => formatSql(query, { fields: FIELDS }), [query]);
+    return <pre>{sql}</pre>;
+}
+```
+
+Use `model.get("query-json")` where a document is wanted once: a save, a request body, a
+`{ version: 1, query }` built from the subscribed root group.
+
+## Keep each control in its own component
+
+Each part hook subscribes for the component that calls it. A component that calls
+`useRuleField`, `useRuleOperator` and `useRuleValue` together renders for a change of any of them;
+three components, one per control, render one each. The rule row itself calls no control hook,
+so it renders only when its own attributes change.
+
+## The budgets and the hot paths
+
+Size is a gate of the build, minified and gzipped: the core root stays within 7 KB, the React root
+within 4 KB, and each format, parser and feature pays its own budget only when imported
+([Installation](/docs/getting-started/installation#what-each-entry-costs)). Each hot path has a
+target and a deterministic work count that the tests gate:
+
+| hot path | target | gate |
+| --- | --- | --- |
+| H1 one rule's value in a 1,000-rule query | 0.1 ms in the model | visits the path to the rule; renders only its value control |
+| H2 loading a query | 1,000 rules in 2 ms, 10,000 in 20 ms | one visit per node |
+| H3 formatting 1,000 rules to SQL | 2 ms | one visit per node |
+| H4 parsing a 1,000-rule SQL string | 10 ms | linear in the tokens |
+| H5 adding or removing a rule | | no sibling rule renders |
+| H6 a drag frame over 500 rules | 1 ms per pointer move | no layout read after the drag starts, one frame per animation frame |
+
+An edit copies only the path from the root to the node it changes; validation and the controls'
+state are memoized by node, so they are computed again for that path only.

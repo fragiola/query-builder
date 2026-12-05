@@ -1,6 +1,6 @@
 {
     "name": "@fragiola/query-builder",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "description": "Headless, accessible query builder: nested rule groups as a typed model with a command bus, keyboard and drag and drop, and opt-in SQL, MongoDB, JsonLogic and CEL formatters and parsers.",
     "keywords": [
         "query-builder",

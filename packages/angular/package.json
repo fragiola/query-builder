@@ -1,6 +1,6 @@
 {
     "name": "@fragiola/query-builder-angular",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "description": "Composable, headless Angular directives and injection functions for @fragiola/query-builder: an accessible query builder you assemble and style yourself.",
     "keywords": [
         "angular",

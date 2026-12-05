@@ -9,6 +9,10 @@ formatters and parsers on the same subpaths. Every part subscribes to its own no
 rule's value re-renders that value's control only. It ships no CSS, no text and no controls of its
 own: the inputs and selects are yours, wired by the part hooks.
 
-Not released yet: the package is in development (`0.0.0`).
+```sh
+pnpm add @fragiola/query-builder-react
+```
+
+Documentation: **<https://fragiola.com/query-builder>**. ESM only.
 
 MIT licence.

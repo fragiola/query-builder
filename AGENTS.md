@@ -129,8 +129,8 @@ The decisions of Epic #5. A change that breaks one is a decision for the maintai
   (a veto hides the indicator), a modifier for copy (`node.clone` + move) as an option.
 - **D12 www before npm.** The library registers on fragiola.com before any npm release (the
   user's decision; precedent `@fragiola/calendar` Epic #22). Site contract: `../www/CONTRACT.md`
-  **v1.9** (`CONTRACT_VERSION` `"1.9"` since Issue #28, Epic #29), dev port **5198**. Not now: `release.yml`, npm publishing,
-  `npm trust`, `0.0.0` stubs.
+  **v1.9** (`CONTRACT_VERSION` `"1.9"` since Issue #28, Epic #29), dev port **5198**. The npm release followed, once the
+  user validated the library on fragiola.com ([Releasing](#releasing)).
 
 ### Decisions taken during implementation
 
@@ -572,7 +572,7 @@ directives and injection functions (`api/angular.mdx`; every page with framework
 and the core (model, commands — generated —, engine, JSON document, formats). `site/tests/contract.test.ts` validates the export in memory and the Epic's pages;
 `site/tests/docs-reference.test.ts` fails when an export, a prop, a state field, a model or engine
 key, a format function or an example is missing from its page (its "the Vue reference" and "the Angular
-reference" blocks: every export and part of each package on `api/vue.mdx` and `api/angular.mdx`). Not now: the registration in
+reference" blocks: every export and part of each package on `api/vue.mdx` and `api/angular.mdx`). The library is registered in
 `../www/projects.json` (fragiola/www#98).
 
 ## Size
@@ -617,7 +617,7 @@ work-count test (`pnpm test`, which guards the behaviour).
 | `pnpm size` | a report, never a gate: every public entry's min + gzip size with the chunks it imports (an ng-packagr bundle counts the sibling entries it imports, `internal` for the Angular root) and every built file's size: after `pnpm build` |
 | `pnpm check:package` | builds the packages, packs them with pnpm, checks the packed `exports` are the repo's without the source condition (only `types`/`import`/`default`, targets in `dist` and in the tarball), runs `publint --strict` and `attw --profile esm-only`, fails on a package neither the core nor in `ADAPTERS`, checks each adapter pins the core exactly and runs its smoke app (a scratch app on the adapter's tarball only, typechecked, built and loaded by its dev server: React's a Vite + React app; Vue's a Vite + Vue app of single-file components, checked by `vue-tsc` against the published types, its pins examples/vue's; Angular's a zoneless Vite + Angular app of standalone components, checked by `ngc` with strict templates, its pins the Angular package's; `scripts/check-package.ts`) |
 | `pnpm changeset` | adds a changeset: every PR that changes what a package ships (`changedFilePatterns` in `.changeset/config.json`) carries one; every package is in one `fixed` group (`@fragiola/*`) |
-| `pnpm release:version` | `changeset version`: only a release workflow runs it (none yet: releasing comes after the user validates the library on fragiola.com) |
+| `pnpm release:version` | `changeset version`: only the release workflow runs it (`.github/workflows/release.yml`). Releasing: `docs/releasing.md` |
 | `pnpm e2e` | the Playwright suites of the playground and the examples apps |
 | `pnpm site:export --base /query-builder --out <dir>` | the site export (contract v1.9), self-validated |
 | `pnpm site:dev` | every framework's embed with hot reload on port 5198, under `/query-builder/embed/<framework>/`, for www in dev |
@@ -643,6 +643,16 @@ version of `@playwright/test` the apps pin (1.65.1), with no browser install. **
 "$RUNNER_TEMP/site-export"` once `site/export.ts` exists. `site/tests/ci-workflow.test.ts` checks the
 jobs, the Checks steps, the trigger and its skip, and that every other job skips a push. Pushing a
 change under `.github/workflows/` needs a token with the `workflow` scope, or a push over SSH.
+
+## Releasing
+
+**Releasing is a merge.** Changesets versions the four packages together (one `fixed` group) and
+`.github/workflows/release.yml` publishes them over npm trusted publishing (OIDC, provenance, no
+token) when the Version Packages PR is merged. A PR that changes what a package ships
+(`changedFilePatterns` in `.changeset/config.json`) adds a changeset (`pnpm changeset`); while
+`0.x`, a break is a `minor`, anything else a `patch`. Never run `npm`, `pnpm` or `changeset`
+publish by hand: the stubs and `npm trust` of the first release are the maintainer's steps
+(`docs/releasing.md`, which also covers adding a package and a failed publish).
 
 ## Repository layout
 
@@ -675,8 +685,11 @@ site/               site                      export.ts, dev.ts, dev-proxy.ts, c
                                               bundle guard, package check); docs/api/commands.mdx (generated)
 scripts/                                      check-layout, check-dts, check-bundle, check-package, e2e-suites,
                                               source-condition, built-files, size-report
-.changeset/                                   config.json and the pending changesets
+.changeset/                                   config.json and the pending changesets (one `fixed` group)
 .github/workflows/ci.yml                      Checks, Package, Changesets, Changes, E2E, Site export, Trigger www build
+.github/workflows/release.yml                 Version Packages PR, then pack, check --tarballs and publish over
+                                              OIDC from the `npm` environment
+docs/releasing.md                             the release runbook
 ```
 
 ## Provenance

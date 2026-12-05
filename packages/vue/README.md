@@ -10,6 +10,10 @@ never enters Vue's reactivity: typing in a rule's value re-renders that value's 
 ships no CSS, no text and no controls of its own: the inputs and selects are yours, wired by the
 composables (`v-bind="props"`).
 
-Not released yet: the package is in development (`0.0.0`).
+```sh
+pnpm add @fragiola/query-builder-vue
+```
+
+Documentation: **<https://fragiola.com/query-builder>**. ESM only.
 
 MIT licence.

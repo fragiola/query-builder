@@ -13,6 +13,10 @@ formatters and parsers on the same subpaths. Every part reads its own node throu
 query never enters Angular's reactivity: typing in a rule's value renders that value's control
 only. It ships no CSS, no text and no controls of its own: the inputs and selects are yours.
 
-Not released yet: the package is in development (`0.0.0`).
+```sh
+pnpm add @fragiola/query-builder-angular
+```
+
+Documentation: **<https://fragiola.com/query-builder>**. ESM only.
 
 MIT licence.

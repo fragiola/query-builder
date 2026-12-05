@@ -8,6 +8,10 @@ drop). Formatters (SQL, MongoDB, JsonLogic, CEL) and parsers (SQL, JsonLogic, Mo
 functions on their own subpaths. It ships no CSS, no text and no framework code: the React, Vue
 and Angular adapters render it.
 
-Not released yet: the package is in development (`0.0.0`).
+```sh
+pnpm add @fragiola/query-builder
+```
+
+Documentation: **<https://fragiola.com/query-builder>**. ESM only.
 
 MIT licence.

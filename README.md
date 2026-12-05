@@ -12,4 +12,15 @@ query to common formats.
 - **Headless**: no CSS, no controls, no text. The app renders its own inputs over the state the
   core exposes.
 
-Not released yet. Rules for contributors and agents: [`AGENTS.md`](AGENTS.md).
+## Packages
+
+| package | what it is |
+| --- | --- |
+| `@fragiola/query-builder` | the framework-free core: the query document, the model and its commands, the engine, the formatters and parsers, drag and drop |
+| `@fragiola/query-builder-react` | composable React 19 primitives over the core |
+| `@fragiola/query-builder-vue` | composable Vue 3.5 components over the core |
+| `@fragiola/query-builder-angular` | standalone, zoneless Angular 22 directives over the core |
+
+Documentation, guides and live examples: **<https://fragiola.com/query-builder>**. Releases go to
+npm through Changesets and npm trusted publishing ([`docs/releasing.md`](docs/releasing.md)). Rules
+for contributors and agents: [`AGENTS.md`](AGENTS.md).

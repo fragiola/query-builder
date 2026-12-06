@@ -1,5 +1,18 @@
 # @fragiola/query-builder
 
+## 0.1.1
+
+### Patch Changes
+
+- [#36](https://github.com/fragiola/query-builder/pull/36) [`5f5bca8`](https://github.com/fragiola/query-builder/commit/5f5bca88dc02badd20a60a48f2e319dc8333c90e) Thanks [@maurodesouza](https://github.com/maurodesouza)! - Fixes from a review of 0.1.0, in the core's formatters, parsers and engine:
+  
+  - A null check (`null`, `notNull`) on a rule that still carries a `field` value source from an earlier operator is written by every format (`"a" IS NULL`), instead of skipped as `unknown-field`.
+  - `formatCel` writes a `between` / `notBetween` of two fields (`a >= b && a <= c`) instead of always skipping it.
+  - `parseSql` reads an `IN` list of fields (`"a" IN ("b", "c")`, as `formatSql` writes it) as an `in` rule with a `field` value source; a list that mixes values and fields is an issue.
+  - `formatJsonLogic` writes `endsWith ""` as a form that is true for every text (the empty start), instead of one that matched nothing.
+  - `parseMongoDb` answers a field compared with an empty document (`{ a: {} }`) with an issue, instead of reading it as the match-all.
+  - The engine's `flush` does no handle lookup when no node waits for the focus, so mounting many handles no longer scans every handle once per mount.
+
 ## 0.1.0
 
 ### Minor Changes

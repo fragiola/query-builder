@@ -1,5 +1,12 @@
 # @fragiola/query-builder-vue
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [[`5f5bca8`](https://github.com/fragiola/query-builder/commit/5f5bca88dc02badd20a60a48f2e319dc8333c90e)]:
+  - @fragiola/query-builder@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

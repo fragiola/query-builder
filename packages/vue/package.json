@@ -1,6 +1,6 @@
 {
     "name": "@fragiola/query-builder-vue",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Composable, headless Vue primitives and composables for @fragiola/query-builder: an accessible query builder you assemble and style yourself.",
     "keywords": [
         "vue",

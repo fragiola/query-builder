@@ -71,4 +71,29 @@ describe("formatCel", () => {
             "invalid-value",
         ]);
     });
+
+    it("writes a between of two fields, each name checked on its own", () => {
+        const byField = { valueSource: "field" as const };
+        expect(
+            cel(
+                group("and", [
+                    rule("age", "between", ["height", "born"], byField),
+                    rule("age", "notBetween", ["height", "born"], byField),
+                ]),
+            ),
+        ).toEqual({
+            cel: "(age >= height && age <= born) && (age < height || age > born)",
+            skipped: [],
+        });
+        const result = cel(
+            group("and", [
+                rule("age", "between", ["height", "my age"], byField),
+            ]),
+            [{ name: "age" }, { name: "height" }, { name: "my age" }],
+        );
+        expect(result.cel).toBe("true");
+        expect(result.skipped.map(({ reason }) => reason)).toEqual([
+            "invalid-value",
+        ]);
+    });
 });

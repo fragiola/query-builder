@@ -261,14 +261,27 @@ export function parseSql(
             if (accept("IN")) {
                 expect("(");
                 const list: JsonValue[] = [];
+                let fields: boolean | undefined;
                 while (peek()?.kind !== ")") {
                     if (list.length) expect(",");
                     const each = value();
-                    if (each.field) stop("expected a value");
+                    // all values or all fields: a mix has no form in a rule
+                    if (list.length && !each.field !== !fields) {
+                        throw new ParseStop(
+                            "expected only values or only fields",
+                            tokens[i - 1]?.at ?? 0,
+                        );
+                    }
+                    fields = each.field;
                     list.push(each.value);
                 }
                 i++;
-                return ruleOf(name, not ? "notIn" : "in", list);
+                return ruleOf(
+                    name,
+                    not ? "notIn" : "in",
+                    list,
+                    fields ? "field" : undefined,
+                );
             }
             if (accept("BETWEEN")) {
                 const low = value();

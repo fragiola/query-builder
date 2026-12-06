@@ -98,6 +98,15 @@ describe("parseMongoDb", () => {
         expect(parseMongoDb({ a: { $regex: "^a.*b" } }).issues[0]?.at).toBe(
             "/a/$regex",
         );
+        // a field compared with an empty document is no condition this parser reads
+        expect(parseMongoDb({ a: {} })).toEqual({
+            query: null,
+            issues: [{ message: "expected an operator", at: "/a" }],
+        });
+        expect(parseMongoDb({ $and: [{ a: 1 }, { b: {} }] }).issues).toEqual([
+            { message: "expected an operator", at: "/$and/1/b" },
+        ]);
+        expect(parseMongoDb({}).issues).toEqual([]);
         expect(parseMongoDb("x")).toEqual({
             query: null,
             issues: [{ message: "expected an object", at: "" }],

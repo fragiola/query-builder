@@ -124,7 +124,7 @@ function formatCel(query: QueryDocument | Group, options: FormatCelOptions): For
 A CEL expression: `&&` and `||`, `!( … )` for a negated group, comparisons, `contains`,
 `startsWith` and `endsWith` calls, `in` lists, strings in double quotes with CEL's escapes. A
 field whose name is not a CEL identifier (dotted selections such as `user.age` allowed) is
-skipped as `unknown-field`.
+skipped as `invalid-value`.
 
 `FormatCelOptions`:
 

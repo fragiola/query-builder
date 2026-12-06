@@ -489,6 +489,27 @@ re-exported whole (`tests/index.test.ts`) and its subpaths mirrored as ng-packag
   focus into the new node once it rendered: its handle (the engine already focused it, D8), else
   its first control (most examples render no handles).
 
+### Decisions taken in Epic #35
+
+A review of 0.1.0 (five bugs in the formatters and parsers, one in the engine's work).
+
+- **A null check reads no value, so its `field` value source names no field** (Issue #33): the
+  shared walk treats a rule as compared with a field only when its operator takes a value.
+  `rule.set-operator` keeps `valueSource` on the rule: the document does not change, and the
+  source is there again when the operator goes back to one that takes a value.
+- **`parseSql` reads what `formatSql` writes for a list of fields**: an `IN` list is all values or
+  all fields (an `in` rule with a `field` source), as `BETWEEN`; a mix is an issue. The parser
+  checks no field list; the formatter still writes only configured fields, each name of the list
+  checked (`tests/format/field-sources.test.ts`).
+- **JsonLogic writes `endsWith ""` as the empty start** (`substr [field, 0, 0] == ""`), true for
+  every text; it reads back as `startsWith ""`, an equivalent rule. From `-0`, `substr` takes the
+  whole text.
+- **`parseMongoDb` refuses a field compared with an empty document** (`{ a: {} }`): an issue at
+  the field's path; only the empty query is the match-all.
+- **The engine's `flush` does nothing while no node waits for the focus** (Issue #34): every
+  mounted handle calls it, and each call looked every handle up. A work-count test guards it
+  (`tests/engine/query-builder-engine.test.ts`).
+
 ## Examples and the playground
 
 Epic #9, Issue #7 (from Calendar's and Dockable's, `../guidelines/docs/site.md#examples`):

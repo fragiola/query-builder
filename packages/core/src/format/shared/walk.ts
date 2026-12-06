@@ -104,8 +104,10 @@ export function walk<T>(
             return group(node, parts) ?? skip(node.id, "unknown-combinator");
         }
         const field = fields?.get(node.field);
-        const byField = node.valueSource === "field";
-        const value = splitValues(node.value, builtInArity(node.operator));
+        const arity = builtInArity(node.operator);
+        // a null check reads no value: a `field` source left by an earlier operator names no field
+        const byField = node.valueSource === "field" && arity !== 0;
+        const value = splitValues(node.value, arity);
         if (
             fields &&
             (!field ||

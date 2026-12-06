@@ -92,9 +92,15 @@ describe("hostile input", () => {
         });
     });
 
-    it("reads only what it can write back: mixed BETWEEN bounds, out-of-range numbers, field paths, escapes", () => {
+    it("reads only what it can write back: mixed BETWEEN bounds and IN lists, out-of-range numbers, field paths, escapes", () => {
         expect(parseSql("a BETWEEN b AND 5").issues).toEqual([
             { message: "expected two values or two fields", at: 16 },
+        ]);
+        expect(parseSql("a IN (b, 5)").issues).toEqual([
+            { message: "expected only values or only fields", at: 9 },
+        ]);
+        expect(parseSql("a NOT IN (1, b)").issues).toEqual([
+            { message: "expected only values or only fields", at: 13 },
         ]);
         expect(parseSql("a = 1e999").issues).toEqual([
             { message: "a number out of range", at: 4 },

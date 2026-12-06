@@ -195,6 +195,31 @@ describe("focus after edits (D8)", () => {
     });
 });
 
+describe("flush, which every mounted handle calls", () => {
+    it("looks no handle up while no node waits for the focus", () => {
+        const { model, engine, root, part, focused, render } = use(
+            modelOf(),
+            [],
+            false,
+        );
+        const lookups = vi.spyOn(root, "querySelectorAll");
+        for (let i = 0; i < 300; i++) engine.adapter.flush();
+        expect(lookups).toHaveBeenCalledTimes(0);
+        // a node waiting for its handle: looked up on every flush until it is rendered
+        part("handle", "r1").focus();
+        model.run("rule.add", { groupId: "root", id: "new" });
+        const waiting = lookups.mock.calls.length;
+        engine.adapter.flush();
+        expect(lookups).toHaveBeenCalledTimes(waiting + 1);
+        expect(focused()).toBe("r1");
+        render();
+        expect(focused()).toBe("new");
+        const after = lookups.mock.calls.length;
+        for (let i = 0; i < 300; i++) engine.adapter.flush();
+        expect(lookups).toHaveBeenCalledTimes(after);
+    });
+});
+
 describe("announcements as data (D8)", () => {
     it("tells each structural commit, never with text", () => {
         const { model, engine } = use();

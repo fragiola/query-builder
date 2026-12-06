@@ -128,6 +128,8 @@ export function createQueryBuilderEngine<
     const views = listenersOf<[]>();
     const announcements = listenersOf<[Announcement]>();
     const flush = () => {
+        // every mounted handle asks: nothing waiting for the focus is no lookup
+        if (pending === undefined) return;
         const element = [
             ...(root?.querySelectorAll<HTMLElement>(HANDLE) ?? []),
         ].find((each) => each.getAttribute("data-node-id") === pending);

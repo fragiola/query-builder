@@ -118,6 +118,9 @@ export function parseMongoDb(query: unknown): ParseResult {
                     $gte !== undefined && $lte !== undefined
                         ? [["between", [$gte, $lte]], ...Object.entries(rest)]
                         : Object.entries(each);
+                // a field compared with an empty document says nothing this parser reads
+                if (operators.length === 0)
+                    throw new ParseStop("expected an operator", at);
                 for (const [name, operand] of operators) {
                     const operator =
                         name === "between" ? name : OPERATORS[name];

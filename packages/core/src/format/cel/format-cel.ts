@@ -61,7 +61,11 @@ export function formatCel(
             const { field, operator } = rule;
             if (
                 !IDENTIFIER.test(field) ||
-                (other !== undefined && !IDENTIFIER.test(other))
+                (other !== undefined &&
+                    // each name of a field source (two for a between), never the joined pair
+                    [value]
+                        .flat()
+                        .some((name) => !IDENTIFIER.test(String(name))))
             ) {
                 return undefined;
             }

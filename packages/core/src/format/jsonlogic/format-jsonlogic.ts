@@ -85,8 +85,12 @@ export function formatJsonLogic(
                             : {
                                   "==": [
                                       {
+                                          // an empty ending is every text's, written as
+                                          // the empty start: from `-0` the whole text
+                                          // would be compared with ""
                                           substr:
-                                              base === "startsWith"
+                                              base === "startsWith" ||
+                                              text === ""
                                                   ? [field, 0, text.length]
                                                   : [field, -text.length],
                                       },

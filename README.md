@@ -1,3 +1,5 @@
+https://github.com/user-attachments/assets/8a130122-6e6a-4d12-b89a-0f536e91a5a1
+
 # Query Builder
 
 A headless, accessible query builder for the web, part of the [Fragiola](https://fragiola.com) ecosystem.
